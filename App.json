@@ -1071,7 +1071,14 @@
           "phoneFound": "Login",
           "phoneNotFound": "Register"
         },
-        "implementation": "Perform phone lookup through a Supabase Edge Function"
+        "implementation": "Normalize the phone number and look up customers.phone through a Supabase Edge Function; do not send OTP or SMS.",
+        "lookup": {
+          "source": "customers",
+          "field": "phone",
+          "method": "normalized-exact-match",
+          "otpRequired": false,
+          "smsRequired": false
+        }
       },
       {
         "id": "login",
@@ -1140,7 +1147,8 @@
           "verify_password-must-match-password"
         ],
         "onSuccess": "CreateSession",
-        "onFailure": "ShowRegistrationError"
+        "onFailure": "ShowRegistrationError",
+        "phoneHandling": "Use the normalized phone number already checked by PhoneCheck; no OTP or additional phone verification."
       },
       {
         "id": "create-session",
@@ -1192,10 +1200,22 @@
       "phoneNormalization": "normalize-before-lookup-and-registration"
     },
     "registrationPhoneVerification": {
-      "status": "undecided",
-      "required": null,
-      "method": null,
-      "note": "Do not assume OTP, mandatory verification, or post-registration verification until a separate decision is approved."
+      "status": "not-required",
+      "required": false,
+      "method": "database-lookup-only",
+      "otp": false,
+      "sms": false,
+      "lookup": {
+        "source": "customers",
+        "field": "phone",
+        "implementation": "supabase-edge-function",
+        "normalization": "normalize-before-lookup-and-registration",
+        "result": {
+          "phoneFound": "Login",
+          "phoneNotFound": "Register"
+        }
+      },
+      "note": "Phone number existence is checked against the customers table only. No OTP, SMS verification, or separate phone verification step is required."
     }
   },
   "orderFlow": {
@@ -1867,7 +1887,7 @@
       {
         "id": "PhoneCheck",
         "group": "authentication",
-        "purpose": "Identify whether the supplied phone number belongs to an existing customer before showing the relevant account form.",
+        "purpose": "Identify whether the supplied normalized phone number exists in the customers table; no OTP or SMS verification is used.",
         "layout": [
           "PageHeader",
           "PhoneInput",
@@ -1880,9 +1900,9 @@
         ],
         "interactions": [
           "Enter phone number",
-          "Validate format",
-          "Check account through Edge Function",
-          "Route to Login or Register"
+          "Normalize phone number",
+          "Check customers.phone through Supabase Edge Function",
+          "Route to Login when the number exists or Register when it does not"
         ],
         "bottomAction": {
           "label": "Continue",
@@ -1897,8 +1917,9 @@
           "lookup error"
         ],
         "security": [
-          "normalize phone number server-side",
-          "do not expose customer data beyond the minimum account-existence response"
+          "perform lookup server-side through Supabase Edge Function",
+          "do not expose customer data beyond the minimum account-existence response",
+          "do not send OTP or SMS"
         ]
       },
       {
@@ -1951,7 +1972,7 @@
           "TermsNotice"
         ],
         "data": [
-          "phone from PhoneCheck",
+          "normalized phone number from PhoneCheck",
           "full name",
           "password",
           "password confirmation"
@@ -1959,7 +1980,7 @@
         "interactions": [
           "Enter name and password",
           "Validate password confirmation",
-          "Submit registration",
+          "Submit registration using the phone number already checked by PhoneCheck",
           "On success create customer session and resume intended destination"
         ],
         "bottomAction": {
@@ -1975,9 +1996,7 @@
           "registration error",
           "success"
         ],
-        "decisionDependencies": [
-          "Phone verification policy is intentionally undecided; do not require OTP or assume verification timing until approved"
-        ]
+        "decisionDependencies": []
       },
       {
         "id": "ForgotPassword",
