@@ -1286,5 +1286,366 @@
       "delivered",
       "cancelled"
     ]
+  },
+  "screenFlow": {
+    "entry": "AppLaunch",
+    "groups": {
+      "mainNavigation": [
+        "Home",
+        "Shop",
+        "Search",
+        "Bag",
+        "Account"
+      ],
+      "product": [
+        "ProductDetail"
+      ],
+      "authentication": [
+        "PhoneCheck",
+        "Login",
+        "Register",
+        "ForgotPassword",
+        "ResetPassword"
+      ],
+      "checkout": [
+        "CheckoutShippingAddress",
+        "CheckoutOrderSummary",
+        "CheckoutPayment",
+        "PaymentProcessing",
+        "OrderConfirmation"
+      ],
+      "customerAccount": [
+        "AccountDashboard",
+        "Profile",
+        "AddressBook",
+        "Wishlist",
+        "OrderHistory",
+        "OrderDetail"
+      ],
+      "order": [
+        "OrderConfirmation",
+        "OrderTracking",
+        "OrderPaymentRetry"
+      ]
+    },
+    "navigation": {
+      "type": "bottom-tab",
+      "items": [
+        "Home",
+        "Shop",
+        "Search",
+        "Bag",
+        "Account"
+      ],
+      "mainNavigationScreens": [
+        "Home",
+        "Shop",
+        "Search",
+        "Bag",
+        "Account"
+      ]
+    },
+    "transitions": [
+      {
+        "from": "AppLaunch",
+        "to": "Home",
+        "condition": "initialization-complete-and-no-restored-session"
+      },
+      {
+        "from": "AppLaunch",
+        "to": "AccountDashboard",
+        "condition": "valid-customer-session-restored"
+      },
+      {
+        "from": [
+          "Home",
+          "Shop",
+          "Search"
+        ],
+        "to": "ProductDetail",
+        "action": "SelectProduct"
+      },
+      {
+        "from": "ProductDetail",
+        "to": "Bag",
+        "action": "AddToBag",
+        "access": "guest-and-authenticated"
+      },
+      {
+        "from": "Bag",
+        "to": "CheckoutShippingAddress",
+        "action": "Checkout",
+        "condition": "authenticated"
+      },
+      {
+        "from": "Bag",
+        "to": "PhoneCheck",
+        "action": "Checkout",
+        "condition": "guest"
+      },
+      {
+        "from": "PhoneCheck",
+        "to": "Login",
+        "condition": "phone-found"
+      },
+      {
+        "from": "PhoneCheck",
+        "to": "Register",
+        "condition": "phone-not-found"
+      },
+      {
+        "from": [
+          "Login",
+          "Register"
+        ],
+        "to": "CheckoutShippingAddress",
+        "condition": "authentication-success-and-intended-destination-is-checkout"
+      },
+      {
+        "from": "CheckoutShippingAddress",
+        "to": "CheckoutOrderSummary",
+        "action": "Continue"
+      },
+      {
+        "from": "CheckoutOrderSummary",
+        "to": "CheckoutPayment",
+        "action": "ContinueToPayment"
+      },
+      {
+        "from": "CheckoutPayment",
+        "to": "PaymentProcessing",
+        "action": "PayNow"
+      },
+      {
+        "from": "PaymentProcessing",
+        "to": "OrderConfirmation",
+        "condition": "payment-success"
+      },
+      {
+        "from": "PaymentProcessing",
+        "to": "OrderPaymentRetry",
+        "condition": "payment-failure"
+      }
+    ],
+    "access": {
+      "guest": [
+        "Home",
+        "Shop",
+        "Search",
+        "ProductDetail",
+        "Bag",
+        "AddToBag",
+        "PhoneCheck",
+        "Login",
+        "Register"
+      ],
+      "authenticated": [
+        "Wishlist",
+        "CheckoutShippingAddress",
+        "CheckoutOrderSummary",
+        "CheckoutPayment",
+        "AccountDashboard",
+        "Profile",
+        "AddressBook",
+        "OrderHistory",
+        "OrderDetail",
+        "OrderTracking"
+      ]
+    },
+    "authenticationRedirect": {
+      "preserveIntendedDestination": true,
+      "resumeCheckoutAfterAuthentication": true
+    }
+  },
+  "uiComponentStructure": {
+    "globalComponents": {
+      "layout": [
+        "AppLayout",
+        "PageContainer",
+        "PageHeader",
+        "ScrollableContent",
+        "BottomNavigation",
+        "BottomAction"
+      ],
+      "ui": [
+        "Button",
+        "Input",
+        "ProductCard",
+        "Price",
+        "Loading",
+        "EmptyState"
+      ]
+    },
+    "layout": {
+      "hierarchy": [
+        "AppLayout",
+        "PageContainer",
+        "PageHeader",
+        "ScrollableContent",
+        "PageComponents",
+        "BottomAction (conditional)",
+        "BottomNavigation (main navigation only)"
+      ],
+      "scrollableContent": {
+        "flex": 1,
+        "minHeight": 0,
+        "overflowY": "auto",
+        "reserveBottomActionSpace": true
+      }
+    },
+    "bottomAction": {
+      "component": "BottomAction",
+      "enabled": true,
+      "position": "replace",
+      "behavior": "fixed-bottom-primary-action",
+      "replaces": "BottomNavigation",
+      "secondaryAction": {
+        "enabled": true,
+        "required": false,
+        "behavior": "optional"
+      },
+      "safeArea": "respect-device-safe-area",
+      "fullWidth": true,
+      "visibility": "only-on-screens-with-primary-action",
+      "contentInset": "prevent-scroll-content-obstruction",
+      "states": [
+        "default",
+        "loading",
+        "disabled",
+        "error"
+      ],
+      "usage": "Reusable shared component for each screen with a primary action"
+    },
+    "bottomNavigation": {
+      "component": "BottomNavigation",
+      "visibility": "main-navigation-screens-only-and-when-BottomAction-is-not-active",
+      "hiddenWhenBottomActionActive": true,
+      "items": [
+        "Home",
+        "Shop",
+        "Search",
+        "Bag",
+        "Account"
+      ]
+    },
+    "screenComponents": {
+      "Home": [
+        "Hero",
+        "FeaturedProducts",
+        "ProductCard"
+      ],
+      "Shop": [
+        "CategoryFilter",
+        "Sort",
+        "ProductGrid"
+      ],
+      "Search": [
+        "SearchInput",
+        "SearchResults"
+      ],
+      "ProductDetail": [
+        "ImageGallery",
+        "ProductInfo",
+        "VariantSelector",
+        "BottomAction(AddToBag)"
+      ],
+      "Bag": [
+        "CartItem",
+        "QuantitySelector",
+        "OrderSubtotal",
+        "BottomAction(Checkout)"
+      ],
+      "PhoneCheck": [
+        "PhoneInput",
+        "BottomAction(Check)"
+      ],
+      "Login": [
+        "PhoneInput(readOnly)",
+        "PasswordInput",
+        "BottomAction(Login)"
+      ],
+      "Register": [
+        "PhoneInput(readOnly)",
+        "NameInput",
+        "PasswordInput",
+        "VerifyPasswordInput",
+        "BottomAction(Register)"
+      ],
+      "ForgotPassword": [
+        "PhoneInput",
+        "BottomAction(Submit)"
+      ],
+      "ResetPassword": [
+        "PasswordInput",
+        "VerifyPasswordInput",
+        "BottomAction(ResetPassword)"
+      ],
+      "CheckoutShippingAddress": [
+        "AddressSelector",
+        "AddressForm",
+        "BottomAction(Continue)"
+      ],
+      "CheckoutOrderSummary": [
+        "OrderItems",
+        "PriceSummary",
+        "BottomAction(ContinueToPayment)"
+      ],
+      "CheckoutPayment": [
+        "PaymentMethodSelector",
+        "BottomAction(PayNow)"
+      ],
+      "PaymentProcessing": [
+        "PaymentStatus",
+        "Loading"
+      ],
+      "OrderConfirmation": [
+        "OrderStatus",
+        "OrderSummary",
+        "BottomAction(ViewOrder)"
+      ],
+      "AccountDashboard": [
+        "ProfileSummary",
+        "AccountMenu"
+      ],
+      "Profile": [
+        "ProfileForm",
+        "BottomAction(SaveChanges)"
+      ],
+      "AddressBook": [
+        "AddressList",
+        "AddressForm",
+        "BottomAction(SaveAddress)"
+      ],
+      "Wishlist": [
+        "WishlistGrid",
+        "ProductCard"
+      ],
+      "OrderHistory": [
+        "OrderFilter",
+        "OrderCard"
+      ],
+      "OrderDetail": [
+        "OrderStatus",
+        "OrderItems",
+        "TrackingInfo",
+        "BottomAction(TrackOrder)"
+      ],
+      "OrderTracking": [
+        "OrderStatus",
+        "TrackingTimeline"
+      ],
+      "OrderPaymentRetry": [
+        "PaymentStatus",
+        "PaymentMethodSelector",
+        "BottomAction(RetryPayment)"
+      ]
+    },
+    "screenRules": {
+      "bottomActionReplacesBottomNavigation": true,
+      "bottomNavigationOnlyOnMainNavigationScreens": true,
+      "authenticationAndCheckoutUseDedicatedLayout": true,
+      "bottomActionDoesNotCoverScrollableContent": true,
+      "primaryActionSupportsLoadingDisabledAndErrorStates": true
+    }
   }
 }
