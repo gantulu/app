@@ -1027,8 +1027,9 @@
   "authFlow": {
     "provider": "custom",
     "supabaseAuth": false,
-    "entry": "AccountOrProtectedAction",
+    "entry": "PhoneCheck",
     "screens": [
+      "PhoneCheck",
       "Login",
       "Register",
       "ForgotPassword",
@@ -1037,28 +1038,106 @@
     ],
     "steps": [
       {
-        "id": "auth-entry",
-        "condition": "customer-session-valid",
-        "onValid": "AccountDashboard",
-        "onInvalid": "Authentication"
-      },
-      {
-        "id": "register",
-        "action": "Collect customer details and password; create customer and server-side password hash through Supabase Edge Function"
+        "id": "phone-check",
+        "screen": "PhoneCheck",
+        "fields": [
+          {
+            "name": "phone",
+            "type": "phone",
+            "required": true
+          }
+        ],
+        "actions": [
+          {
+            "name": "checkBtn",
+            "action": "Check whether the normalized phone number belongs to an existing customer"
+          }
+        ],
+        "destination": {
+          "phoneFound": "Login",
+          "phoneNotFound": "Register"
+        },
+        "implementation": "Perform phone lookup through a Supabase Edge Function"
       },
       {
         "id": "login",
-        "action": "Verify credentials through Supabase Edge Function",
+        "screen": "Login",
+        "condition": "phone-found",
+        "fields": [
+          {
+            "name": "phone",
+            "type": "phone",
+            "required": true,
+            "readOnly": true,
+            "valueFrom": "PhoneCheck.phone"
+          },
+          {
+            "name": "password",
+            "type": "password",
+            "required": true
+          }
+        ],
+        "actions": [
+          {
+            "name": "loginBtn",
+            "action": "Authenticate customer using phone and password through a Supabase Edge Function"
+          }
+        ],
         "onSuccess": "CreateSession",
         "onFailure": "ShowAuthenticationError"
       },
       {
+        "id": "register",
+        "screen": "Register",
+        "condition": "phone-not-found",
+        "fields": [
+          {
+            "name": "phone",
+            "type": "phone",
+            "required": true,
+            "readOnly": true,
+            "valueFrom": "PhoneCheck.phone"
+          },
+          {
+            "name": "name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "password",
+            "type": "password",
+            "required": true
+          },
+          {
+            "name": "verify_password",
+            "type": "password",
+            "required": true,
+            "validation": "must-match-password"
+          }
+        ],
+        "actions": [
+          {
+            "name": "registerBtn",
+            "action": "Create customer and server-side password hash through a Supabase Edge Function"
+          }
+        ],
+        "validation": [
+          "phone-must-be-verified-or-claimed",
+          "password-required",
+          "verify_password-must-match-password"
+        ],
+        "onSuccess": "CreateSession",
+        "onFailure": "ShowRegistrationError"
+      },
+      {
         "id": "create-session",
-        "action": "Issue access and refresh tokens; store token hashes server-side; securely persist client session"
+        "action": "Issue access and refresh tokens; store token hashes server-side; securely persist client session",
+        "destination": "ResumeIntendedDestinationOrAccountDashboard"
       },
       {
         "id": "forgot-password",
-        "action": "Request password reset without revealing whether an email exists"
+        "screen": "ForgotPassword",
+        "action": "Request password reset using phone without revealing account details to unauthorized callers"
       },
       {
         "id": "verify-reset-token",
@@ -1066,6 +1145,7 @@
       },
       {
         "id": "reset-password",
+        "screen": "ResetPassword",
         "action": "Update password hash and invalidate used reset token; revoke existing sessions according to security policy"
       },
       {
@@ -1094,7 +1174,9 @@
       "plaintextPasswordStorage": false,
       "tokenHashing": "server-side",
       "credentialAndSessionTablesClientAccess": false,
-      "sensitiveOperations": "supabase-edge-functions"
+      "sensitiveOperations": "supabase-edge-functions",
+      "phoneLookup": "server-side-edge-function",
+      "phoneNormalization": "normalize-before-lookup-and-registration"
     }
   },
   "orderFlow": {
