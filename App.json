@@ -53,12 +53,25 @@
     "Shop",
     "Search",
     "ProductDetail",
+    "Bag",
+    "PhoneCheck",
+    "Login",
+    "Register",
+    "ForgotPassword",
+    "ResetPassword",
+    "CheckoutShippingAddress",
+    "CheckoutOrderSummary",
+    "CheckoutPayment",
+    "PaymentProcessing",
+    "OrderConfirmation",
+    "AccountDashboard",
+    "Profile",
+    "AddressBook",
     "Wishlist",
-    "Cart",
-    "Checkout",
-    "Account",
     "OrderHistory",
-    "OrderDetail"
+    "OrderDetail",
+    "OrderTracking",
+    "OrderPaymentRetry"
   ],
   "frontend": {
     "framework": "react",
@@ -122,7 +135,8 @@
       "variants": true,
       "inventory": true,
       "wishlist": true
-    }
+    },
+    "variantDisplay": "only-when-product-has-variants"
   },
   "commerce": {
     "cart": true,
@@ -1122,7 +1136,6 @@
           }
         ],
         "validation": [
-          "phone-must-be-verified-or-claimed",
           "password-required",
           "verify_password-must-match-password"
         ],
@@ -1177,6 +1190,12 @@
       "sensitiveOperations": "supabase-edge-functions",
       "phoneLookup": "server-side-edge-function",
       "phoneNormalization": "normalize-before-lookup-and-registration"
+    },
+    "registrationPhoneVerification": {
+      "status": "undecided",
+      "required": null,
+      "method": null,
+      "note": "Do not assume OTP, mandatory verification, or post-registration verification until a separate decision is approved."
     }
   },
   "orderFlow": {
@@ -1646,6 +1665,861 @@
       "authenticationAndCheckoutUseDedicatedLayout": true,
       "bottomActionDoesNotCoverScrollableContent": true,
       "primaryActionSupportsLoadingDisabledAndErrorStates": true
+    }
+  },
+  "screenSpecifications": {
+    "version": "1.0",
+    "language": "en",
+    "sharedBehavior": {
+      "responsive": "mobile-first",
+      "currency": "MYR",
+      "priceDisplay": "format using en-MY locale",
+      "productAvailability": "show current availability and prevent unavailable items from being added to Bag",
+      "dataStates": [
+        "loading",
+        "success",
+        "empty",
+        "error",
+        "offline"
+      ],
+      "forms": "validate required fields inline and preserve user input when recoverable",
+      "navigation": "preserve intended destination through authentication",
+      "bottomAction": "use the shared fixed BottomAction on screens with a primary action; it replaces BottomNavigation while active and respects device safe areas",
+      "accessibility": "use semantic labels, keyboard support, visible focus, sufficient contrast, and accessible validation messages"
+    },
+    "screens": [
+      {
+        "id": "Home",
+        "group": "mainNavigation",
+        "purpose": "Introduce the store and surface featured products and promotions.",
+        "layout": [
+          "PageHeader",
+          "HeroBanner",
+          "FeaturedCollections",
+          "FeaturedProducts",
+          "RecentlyViewed"
+        ],
+        "data": [
+          "active hero content",
+          "featured products",
+          "featured collections"
+        ],
+        "interactions": [
+          "Open a featured collection in Shop",
+          "Open a product in ProductDetail",
+          "Navigate using BottomNavigation"
+        ],
+        "bottomAction": null,
+        "states": [
+          "loading hero and product content",
+          "empty featured sections are hidden or replaced with curated fallback",
+          "retry failed content loading"
+        ]
+      },
+      {
+        "id": "Shop",
+        "group": "mainNavigation",
+        "purpose": "Browse the first-party product catalog.",
+        "layout": [
+          "PageHeader",
+          "CategoryFilter",
+          "SortControl",
+          "FilterPanel",
+          "ProductGrid",
+          "PaginationOrLoadMore"
+        ],
+        "data": [
+          "products",
+          "product types",
+          "brands",
+          "availability",
+          "price ranges"
+        ],
+        "interactions": [
+          "Filter by product type, brand, price and availability",
+          "Sort products",
+          "Open ProductDetail",
+          "Clear filters"
+        ],
+        "bottomAction": null,
+        "states": [
+          "loading product grid",
+          "empty state when no products match filters",
+          "error with retry"
+        ]
+      },
+      {
+        "id": "Search",
+        "group": "mainNavigation",
+        "purpose": "Find products using a search query.",
+        "layout": [
+          "PageHeader",
+          "SearchInput",
+          "RecentSearches",
+          "SuggestedSearches",
+          "SearchResults"
+        ],
+        "data": [
+          "search query",
+          "matching products",
+          "recent searches"
+        ],
+        "interactions": [
+          "Submit query",
+          "Clear query",
+          "Select a recent or suggested search",
+          "Open ProductDetail"
+        ],
+        "bottomAction": null,
+        "states": [
+          "initial suggestions",
+          "loading results",
+          "no matching products",
+          "search error with retry"
+        ]
+      },
+      {
+        "id": "ProductDetail",
+        "group": "product",
+        "purpose": "Present complete product information and allow a customer or guest to add an available product to Bag.",
+        "layout": [
+          "ImageGallery",
+          "ProductTitle",
+          "Price",
+          "Availability",
+          "ProductDescription",
+          "ProductSpecifications",
+          "VariantSelector(conditional)",
+          "QuantitySelector",
+          "DeliveryInformation"
+        ],
+        "data": [
+          "product record",
+          "additional images",
+          "variant options when present",
+          "price and sale price",
+          "inventory and availability"
+        ],
+        "interactions": [
+          "Swipe or select gallery images",
+          "Select a variant only when variants exist",
+          "Choose quantity",
+          "Add selected product configuration to Bag",
+          "Open Wishlist action when authenticated; request login for guests if needed"
+        ],
+        "bottomAction": {
+          "label": "Add to Bag",
+          "action": "add-selected-product-to-bag",
+          "enabledWhen": "product-is-available-and-required-variant-selected"
+        },
+        "states": [
+          "loading product",
+          "product not found",
+          "unavailable product disables Add to Bag",
+          "variant selection required when applicable",
+          "adding state and confirmation",
+          "error with retry"
+        ]
+      },
+      {
+        "id": "Bag",
+        "group": "mainNavigation",
+        "purpose": "Review and manage items before checkout; available to guests and authenticated customers.",
+        "layout": [
+          "PageHeader",
+          "BagItemList",
+          "ProductImage",
+          "VariantSummary",
+          "QuantitySelector",
+          "RemoveItemAction",
+          "OrderSubtotal",
+          "ContinueShoppingLink"
+        ],
+        "data": [
+          "cart items",
+          "selected variants",
+          "quantities",
+          "current product prices",
+          "availability",
+          "subtotal"
+        ],
+        "interactions": [
+          "Change quantity",
+          "Remove item",
+          "Return to product detail",
+          "Continue shopping",
+          "Proceed to Checkout"
+        ],
+        "bottomAction": {
+          "label": "Checkout",
+          "action": "begin-checkout",
+          "enabledWhen": "bag-has-at-least-one-valid-item",
+          "guestBehavior": "route-through-authentication-and-resume-checkout"
+        },
+        "states": [
+          "empty Bag with Shop call to action",
+          "loading Bag",
+          "revalidate price and availability",
+          "item unavailable warning",
+          "error loading or updating Bag"
+        ]
+      },
+      {
+        "id": "PhoneCheck",
+        "group": "authentication",
+        "purpose": "Identify whether the supplied phone number belongs to an existing customer before showing the relevant account form.",
+        "layout": [
+          "PageHeader",
+          "PhoneInput",
+          "InlineValidation"
+        ],
+        "data": [
+          "phone number",
+          "normalized phone number",
+          "account-existence result"
+        ],
+        "interactions": [
+          "Enter phone number",
+          "Validate format",
+          "Check account through Edge Function",
+          "Route to Login or Register"
+        ],
+        "bottomAction": {
+          "label": "Continue",
+          "action": "check-phone-number",
+          "enabledWhen": "phone-format-valid"
+        },
+        "states": [
+          "idle",
+          "checking",
+          "existing customer",
+          "new customer",
+          "lookup error"
+        ],
+        "security": [
+          "normalize phone number server-side",
+          "do not expose customer data beyond the minimum account-existence response"
+        ]
+      },
+      {
+        "id": "Login",
+        "group": "authentication",
+        "purpose": "Authenticate an existing customer using phone number and password.",
+        "layout": [
+          "PageHeader",
+          "PhoneInput(readOnly)",
+          "PasswordInput",
+          "ForgotPasswordLink"
+        ],
+        "data": [
+          "phone from PhoneCheck",
+          "password input"
+        ],
+        "interactions": [
+          "Submit credentials",
+          "Reveal or hide password",
+          "Open ForgotPassword"
+        ],
+        "bottomAction": {
+          "label": "Sign In",
+          "action": "authenticate-customer",
+          "enabledWhen": "phone-and-password-present"
+        },
+        "states": [
+          "idle",
+          "submitting",
+          "invalid credentials",
+          "account locked or inactive",
+          "network/server error",
+          "success routes to intended destination"
+        ],
+        "security": [
+          "authenticate through Supabase Edge Function",
+          "never expose password hashes"
+        ]
+      },
+      {
+        "id": "Register",
+        "group": "authentication",
+        "purpose": "Create a customer account with the phone number supplied in PhoneCheck.",
+        "layout": [
+          "PageHeader",
+          "PhoneInput(readOnly)",
+          "FullNameInput",
+          "PasswordInput",
+          "ConfirmPasswordInput",
+          "TermsNotice"
+        ],
+        "data": [
+          "phone from PhoneCheck",
+          "full name",
+          "password",
+          "password confirmation"
+        ],
+        "interactions": [
+          "Enter name and password",
+          "Validate password confirmation",
+          "Submit registration",
+          "On success create customer session and resume intended destination"
+        ],
+        "bottomAction": {
+          "label": "Create Account",
+          "action": "register-customer",
+          "enabledWhen": "required-fields-valid-and-passwords-match"
+        },
+        "states": [
+          "idle",
+          "submitting",
+          "validation errors",
+          "phone already registered",
+          "registration error",
+          "success"
+        ],
+        "decisionDependencies": [
+          "Phone verification policy is intentionally undecided; do not require OTP or assume verification timing until approved"
+        ]
+      },
+      {
+        "id": "ForgotPassword",
+        "group": "authentication",
+        "purpose": "Request a secure password-reset process for a customer account.",
+        "layout": [
+          "PageHeader",
+          "PhoneInput",
+          "PrivacyNotice"
+        ],
+        "data": [
+          "phone number"
+        ],
+        "interactions": [
+          "Submit reset request",
+          "Show neutral confirmation that does not reveal account existence"
+        ],
+        "bottomAction": {
+          "label": "Continue",
+          "action": "request-password-reset",
+          "enabledWhen": "phone-format-valid"
+        },
+        "states": [
+          "idle",
+          "submitting",
+          "neutral success confirmation",
+          "request error"
+        ]
+      },
+      {
+        "id": "ResetPassword",
+        "group": "authentication",
+        "purpose": "Set a new password after a valid password-reset token is presented.",
+        "layout": [
+          "PageHeader",
+          "NewPasswordInput",
+          "ConfirmPasswordInput",
+          "PasswordRequirements"
+        ],
+        "data": [
+          "reset token",
+          "new password",
+          "password confirmation"
+        ],
+        "interactions": [
+          "Validate token",
+          "Enter and confirm new password",
+          "Submit password update",
+          "Return to Login"
+        ],
+        "bottomAction": {
+          "label": "Update Password",
+          "action": "reset-password",
+          "enabledWhen": "token-valid-and-passwords-match"
+        },
+        "states": [
+          "validating token",
+          "expired or invalid token",
+          "submitting",
+          "success",
+          "update error"
+        ],
+        "security": [
+          "validate and consume reset token server-side",
+          "store only password hash",
+          "apply session-revocation policy"
+        ]
+      },
+      {
+        "id": "CheckoutShippingAddress",
+        "group": "checkout",
+        "purpose": "Choose a saved shipping address or enter a new one for the order.",
+        "layout": [
+          "PageHeader",
+          "SavedAddressList",
+          "AddressForm",
+          "DeliveryNotes"
+        ],
+        "data": [
+          "customer addresses",
+          "selected address",
+          "new address fields"
+        ],
+        "interactions": [
+          "Select saved address",
+          "Add or edit address",
+          "Set default address",
+          "Continue to order summary"
+        ],
+        "bottomAction": {
+          "label": "Continue",
+          "action": "save-and-continue-to-order-summary",
+          "enabledWhen": "shipping-address-valid"
+        },
+        "states": [
+          "loading addresses",
+          "no saved addresses",
+          "form validation errors",
+          "saving",
+          "save error"
+        ]
+      },
+      {
+        "id": "CheckoutOrderSummary",
+        "group": "checkout",
+        "purpose": "Review order items, delivery details and the final payable amount.",
+        "layout": [
+          "PageHeader",
+          "OrderItems",
+          "ShippingAddressSummary",
+          "SubtotalRow",
+          "DiscountRow",
+          "ShippingFeeRow",
+          "TaxRow",
+          "GrandTotal"
+        ],
+        "data": [
+          "Bag items",
+          "validated prices",
+          "discounts",
+          "shipping fee",
+          "taxes",
+          "shipping address"
+        ],
+        "interactions": [
+          "Edit Bag",
+          "Change shipping address",
+          "Apply or remove eligible discount if supported",
+          "Continue to payment"
+        ],
+        "bottomAction": {
+          "label": "Continue to Payment",
+          "action": "validate-order-and-continue",
+          "enabledWhen": "order-and-address-valid"
+        },
+        "states": [
+          "calculating totals",
+          "price or stock changed warning",
+          "invalid item routes back to Bag",
+          "calculation error"
+        ]
+      },
+      {
+        "id": "CheckoutPayment",
+        "group": "checkout",
+        "purpose": "Choose an available payment method and initiate payment for the validated order.",
+        "layout": [
+          "PageHeader",
+          "OrderTotal",
+          "PaymentMethodList",
+          "PaymentTerms"
+        ],
+        "data": [
+          "supported payment methods",
+          "order total",
+          "payment eligibility"
+        ],
+        "interactions": [
+          "Select payment method",
+          "Review payment details",
+          "Pay now"
+        ],
+        "bottomAction": {
+          "label": "Pay Now",
+          "action": "create-order-and-initiate-payment",
+          "enabledWhen": "payment-method-selected-and-order-valid"
+        },
+        "states": [
+          "loading payment methods",
+          "no payment method available",
+          "processing initiation",
+          "payment initiation error"
+        ]
+      },
+      {
+        "id": "PaymentProcessing",
+        "group": "checkout",
+        "purpose": "Show the payment progress while the server verifies the payment result.",
+        "layout": [
+          "PaymentStatusIndicator",
+          "ProgressMessage",
+          "OrderReference"
+        ],
+        "data": [
+          "order reference",
+          "payment reference",
+          "server-verified payment status"
+        ],
+        "interactions": [
+          "Wait for server confirmation",
+          "Recover or refresh payment status safely"
+        ],
+        "bottomAction": null,
+        "states": [
+          "processing",
+          "payment successful routes to OrderConfirmation",
+          "payment failed routes to OrderPaymentRetry",
+          "pending or unknown result remains recoverable"
+        ],
+        "security": [
+          "never trust client-only payment success",
+          "verify payment server-side"
+        ]
+      },
+      {
+        "id": "OrderConfirmation",
+        "group": "checkout",
+        "purpose": "Confirm a successfully paid order and provide its reference and next steps.",
+        "layout": [
+          "SuccessIndicator",
+          "ConfirmationMessage",
+          "OrderReference",
+          "OrderSummary",
+          "ShippingSummary",
+          "ContinueShoppingLink"
+        ],
+        "data": [
+          "order details",
+          "payment status",
+          "shipping address snapshot"
+        ],
+        "interactions": [
+          "View order details",
+          "Continue shopping"
+        ],
+        "bottomAction": {
+          "label": "View Order",
+          "action": "open-order-detail",
+          "enabledWhen": "order-reference-available"
+        },
+        "states": [
+          "loading confirmation",
+          "confirmed paid order",
+          "confirmation retrieval error"
+        ]
+      },
+      {
+        "id": "AccountDashboard",
+        "group": "customerAccount",
+        "purpose": "Provide the authenticated customer with an overview and shortcuts to account features.",
+        "layout": [
+          "ProfileSummary",
+          "AccountMenu",
+          "RecentOrders",
+          "WishlistShortcut",
+          "LogoutAction"
+        ],
+        "data": [
+          "customer profile",
+          "recent orders",
+          "wishlist count"
+        ],
+        "interactions": [
+          "Open Profile",
+          "Open AddressBook",
+          "Open Wishlist",
+          "Open OrderHistory",
+          "Sign out"
+        ],
+        "bottomAction": null,
+        "states": [
+          "loading account",
+          "profile summary",
+          "empty recent orders",
+          "session expired routes to authentication",
+          "load error"
+        ]
+      },
+      {
+        "id": "Profile",
+        "group": "customerAccount",
+        "purpose": "View and update customer profile information.",
+        "layout": [
+          "PageHeader",
+          "Avatar",
+          "FullNameInput",
+          "EmailInput",
+          "PhoneDisplay",
+          "SaveFeedback"
+        ],
+        "data": [
+          "customer profile"
+        ],
+        "interactions": [
+          "Edit supported profile fields",
+          "Save changes",
+          "Show field-level validation"
+        ],
+        "bottomAction": {
+          "label": "Save Changes",
+          "action": "update-customer-profile",
+          "enabledWhen": "form-valid-and-dirty"
+        },
+        "states": [
+          "loading profile",
+          "editing",
+          "saving",
+          "saved",
+          "validation or server error"
+        ]
+      },
+      {
+        "id": "AddressBook",
+        "group": "customerAccount",
+        "purpose": "Manage saved shipping addresses.",
+        "layout": [
+          "PageHeader",
+          "AddressList",
+          "DefaultAddressBadge",
+          "AddAddressAction",
+          "AddressForm"
+        ],
+        "data": [
+          "saved customer addresses",
+          "default address identifier"
+        ],
+        "interactions": [
+          "Add address",
+          "Edit address",
+          "Delete address with confirmation",
+          "Set default address"
+        ],
+        "bottomAction": {
+          "label": "Save Address",
+          "action": "save-address",
+          "enabledWhen": "address-form-valid-and-open"
+        },
+        "states": [
+          "loading addresses",
+          "empty address book",
+          "editing",
+          "saving",
+          "delete confirmation",
+          "error"
+        ]
+      },
+      {
+        "id": "Wishlist",
+        "group": "customerAccount",
+        "purpose": "Display products saved by the authenticated customer.",
+        "layout": [
+          "PageHeader",
+          "WishlistGrid",
+          "ProductCard",
+          "RemoveWishlistAction"
+        ],
+        "data": [
+          "wishlist entries",
+          "current product details",
+          "availability and price"
+        ],
+        "interactions": [
+          "Open ProductDetail",
+          "Remove from Wishlist",
+          "Add available product to Bag"
+        ],
+        "bottomAction": null,
+        "states": [
+          "loading wishlist",
+          "empty wishlist",
+          "product unavailable",
+          "error"
+        ]
+      },
+      {
+        "id": "OrderHistory",
+        "group": "customerAccount",
+        "purpose": "List the customer's previous and current orders.",
+        "layout": [
+          "PageHeader",
+          "OrderFilter",
+          "OrderList",
+          "OrderCard"
+        ],
+        "data": [
+          "customer orders",
+          "order dates",
+          "order totals",
+          "order and payment statuses"
+        ],
+        "interactions": [
+          "Filter by status or date",
+          "Open OrderDetail",
+          "Open OrderTracking when trackable"
+        ],
+        "bottomAction": null,
+        "states": [
+          "loading orders",
+          "no orders",
+          "filtered results empty",
+          "error"
+        ]
+      },
+      {
+        "id": "OrderDetail",
+        "group": "customerAccount",
+        "purpose": "Show the full details and status of a selected order.",
+        "layout": [
+          "PageHeader",
+          "OrderStatus",
+          "OrderItems",
+          "PriceBreakdown",
+          "ShippingAddressSnapshot",
+          "PaymentSummary",
+          "TrackingInfo"
+        ],
+        "data": [
+          "order record",
+          "order item snapshot",
+          "address snapshots",
+          "payment status",
+          "tracking reference"
+        ],
+        "interactions": [
+          "Open OrderTracking",
+          "Retry payment when eligible",
+          "Use available support/contact action"
+        ],
+        "bottomAction": {
+          "label": "Track Order",
+          "action": "open-order-tracking",
+          "enabledWhen": "tracking-available"
+        },
+        "states": [
+          "loading order",
+          "order not found or unauthorized",
+          "pending payment",
+          "paid order",
+          "cancelled or refunded order",
+          "error"
+        ]
+      },
+      {
+        "id": "OrderTracking",
+        "group": "order",
+        "purpose": "Show fulfillment progress and shipment tracking information.",
+        "layout": [
+          "PageHeader",
+          "OrderStatus",
+          "TrackingNumber",
+          "TrackingTimeline",
+          "CarrierInformation"
+        ],
+        "data": [
+          "order fulfillment status",
+          "tracking events",
+          "carrier details"
+        ],
+        "interactions": [
+          "Refresh tracking status",
+          "Open carrier tracking link when available"
+        ],
+        "bottomAction": null,
+        "states": [
+          "loading tracking",
+          "awaiting shipment",
+          "in transit",
+          "delivered",
+          "tracking unavailable",
+          "error"
+        ]
+      },
+      {
+        "id": "OrderPaymentRetry",
+        "group": "order",
+        "purpose": "Allow a customer to recover an order whose payment failed or remains unpaid.",
+        "layout": [
+          "PageHeader",
+          "PaymentStatus",
+          "OrderReference",
+          "AmountDue",
+          "PaymentMethodSelector",
+          "RetryInformation"
+        ],
+        "data": [
+          "order reference",
+          "amount due",
+          "eligible payment methods",
+          "payment status"
+        ],
+        "interactions": [
+          "Select another payment method",
+          "Retry payment",
+          "Refresh payment status"
+        ],
+        "bottomAction": {
+          "label": "Retry Payment",
+          "action": "retry-order-payment",
+          "enabledWhen": "order-payment-retry-eligible-and-method-selected"
+        },
+        "states": [
+          "loading payment state",
+          "retry available",
+          "payment pending",
+          "payment successful",
+          "retry failed",
+          "order no longer payable"
+        ]
+      }
+    ],
+    "projectStructure": {
+      "root": "src/",
+      "directories": {
+        "app/": [
+          "App.tsx",
+          "router.tsx",
+          "providers/"
+        ],
+        "components/layout/": [
+          "AppLayout.tsx",
+          "PageContainer.tsx",
+          "PageHeader.tsx",
+          "BottomNavigation.tsx",
+          "BottomAction.tsx"
+        ],
+        "components/ui/": [
+          "Button.tsx",
+          "Input.tsx",
+          "ProductCard.tsx",
+          "Price.tsx",
+          "Loading.tsx",
+          "EmptyState.tsx"
+        ],
+        "features/": [
+          "home/",
+          "shop/",
+          "search/",
+          "product/",
+          "bag/",
+          "auth/",
+          "checkout/",
+          "account/",
+          "orders/"
+        ],
+        "services/": [
+          "supabase.ts",
+          "edge-functions.ts"
+        ],
+        "hooks/": [],
+        "types/": [],
+        "utils/": []
+      }
     }
   }
 }
