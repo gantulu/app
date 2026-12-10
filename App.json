@@ -86,11 +86,7 @@
     "source": "supabase-postgresql",
     "ownership": "first-party",
     "entities": [
-      "categories",
-      "collections",
-      "products",
-      "product_variants",
-      "product_images"
+      "products"
     ],
     "features": {
       "search": true,
@@ -145,11 +141,7 @@
   },
   "database": {
     "tables": [
-      "categories",
-      "collections",
       "products",
-      "product_variants",
-      "product_images",
       "customers",
       "customer_credentials",
       "customer_sessions",
