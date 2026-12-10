@@ -151,6 +151,22 @@
       "orders"
     ],
     "jsonbColumns": {
+      "products": {
+        "additional_image_links": {
+          "type": "jsonb",
+          "description": "Daftar URL gambar tambahan produk"
+        },
+        "custom_data": {
+          "type": "jsonb",
+          "description": "Data tambahan produk"
+        }
+      },
+      "customers": {
+        "default_shipping_address": {
+          "type": "jsonb",
+          "description": "Alamat pengiriman utama pelanggan"
+        }
+      },
       "carts": {
         "cart_items": {
           "type": "jsonb",
@@ -161,6 +177,14 @@
         "order_items": {
           "type": "jsonb",
           "description": "Order line items embedded in the orders row"
+        },
+        "shipping_address": {
+          "type": "jsonb",
+          "description": "Snapshot alamat pengiriman"
+        },
+        "billing_address": {
+          "type": "jsonb",
+          "description": "Snapshot alamat penagihan"
         }
       }
     },
@@ -168,8 +192,697 @@
       "rowLevelSecurity": true,
       "credentialTablesClientAccess": false,
       "sessionTablesClientAccess": false,
+      "passwordResetTablesClientAccess": false,
       "privateOperationsThroughEdgeFunctions": true
-    }
+    },
+    "tableDefinitions": {
+      "products": {
+        "primaryKey": "id",
+        "fields": [
+          {
+            "name": "id",
+            "type": "UUID",
+            "description": "Primary Key",
+            "primaryKey": true,
+            "nullable": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "name": "item_group_id",
+            "type": "VARCHAR(100)",
+            "description": "ID kelompok produk/varian"
+          },
+          {
+            "name": "product_type",
+            "type": "VARCHAR(100)",
+            "description": "Jenis produk"
+          },
+          {
+            "name": "title",
+            "type": "VARCHAR(255)",
+            "description": "Nama produk"
+          },
+          {
+            "name": "color",
+            "type": "VARCHAR(100)",
+            "description": "Warna produk"
+          },
+          {
+            "name": "image_link",
+            "type": "TEXT",
+            "description": "URL gambar utama"
+          },
+          {
+            "name": "size",
+            "type": "VARCHAR(100)",
+            "description": "Ukuran produk"
+          },
+          {
+            "name": "price",
+            "type": "DECIMAL(15,2)",
+            "description": "Harga produk"
+          },
+          {
+            "name": "description",
+            "type": "TEXT",
+            "description": "Deskripsi produk"
+          },
+          {
+            "name": "brand",
+            "type": "VARCHAR(100)",
+            "description": "Merek produk"
+          },
+          {
+            "name": "currency",
+            "type": "VARCHAR(10)",
+            "description": "Mata uang"
+          },
+          {
+            "name": "sale_price",
+            "type": "DECIMAL(15,2)",
+            "description": "Harga diskon"
+          },
+          {
+            "name": "sale_price_effective_date",
+            "type": "VARCHAR(100)",
+            "description": "Periode harga diskon"
+          },
+          {
+            "name": "availability",
+            "type": "VARCHAR(50)",
+            "description": "Ketersediaan stok"
+          },
+          {
+            "name": "condition",
+            "type": "VARCHAR(50)",
+            "description": "Kondisi produk"
+          },
+          {
+            "name": "link",
+            "type": "TEXT",
+            "description": "URL halaman produk"
+          },
+          {
+            "name": "additional_image_links",
+            "type": "JSONB",
+            "description": "Gambar tambahan"
+          },
+          {
+            "name": "mpn",
+            "type": "VARCHAR(100)",
+            "description": "Manufacturer Part Number"
+          },
+          {
+            "name": "gtin",
+            "type": "VARCHAR(100)",
+            "description": "Global Trade Item Number"
+          },
+          {
+            "name": "google_product_category",
+            "type": "VARCHAR(255)",
+            "description": "Kategori Google"
+          },
+          {
+            "name": "created_at",
+            "type": "TIMESTAMP",
+            "description": "Tanggal dibuat",
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "updated_at",
+            "type": "TIMESTAMP",
+            "description": "Tanggal diperbarui",
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "last_synced_at",
+            "type": "TIMESTAMP",
+            "description": "Sinkronisasi terakhir"
+          },
+          {
+            "name": "custom_label_0",
+            "type": "VARCHAR(255)",
+            "description": "Label khusus"
+          },
+          {
+            "name": "custom_number_0",
+            "type": "DECIMAL(15,2)",
+            "description": "Nilai numerik khusus"
+          },
+          {
+            "name": "custom_data",
+            "type": "JSONB",
+            "description": "Data tambahan"
+          }
+        ],
+        "indexes": [
+          "item_group_id",
+          "title",
+          "brand",
+          "product_type",
+          "availability",
+          "gtin",
+          "mpn"
+        ]
+      },
+      "customers": {
+        "primaryKey": "id",
+        "fields": [
+          {
+            "name": "id",
+            "type": "UUID",
+            "description": "Primary Key",
+            "primaryKey": true,
+            "nullable": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "name": "email",
+            "type": "VARCHAR(255)",
+            "description": "Email pelanggan",
+            "nullable": false,
+            "unique": true
+          },
+          {
+            "name": "full_name",
+            "type": "VARCHAR(255)",
+            "description": "Nama lengkap"
+          },
+          {
+            "name": "phone",
+            "type": "VARCHAR(30)",
+            "description": "Nomor telepon"
+          },
+          {
+            "name": "avatar_url",
+            "type": "TEXT",
+            "description": "URL foto profil"
+          },
+          {
+            "name": "default_shipping_address",
+            "type": "JSONB",
+            "description": "Alamat pengiriman utama"
+          },
+          {
+            "name": "is_active",
+            "type": "BOOLEAN",
+            "description": "Status akun",
+            "nullable": false,
+            "default": true
+          },
+          {
+            "name": "created_at",
+            "type": "TIMESTAMP",
+            "description": "Tanggal dibuat",
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "updated_at",
+            "type": "TIMESTAMP",
+            "description": "Tanggal diperbarui",
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [
+          "email",
+          "phone"
+        ]
+      },
+      "customer_credentials": {
+        "primaryKey": "id",
+        "fields": [
+          {
+            "name": "id",
+            "type": "UUID",
+            "description": "Primary Key",
+            "primaryKey": true,
+            "nullable": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "name": "customer_id",
+            "type": "UUID",
+            "description": "FK ke customers.id",
+            "nullable": false,
+            "unique": true,
+            "references": "customers.id"
+          },
+          {
+            "name": "password_hash",
+            "type": "TEXT",
+            "description": "Password hash server-side",
+            "nullable": false
+          },
+          {
+            "name": "password_updated_at",
+            "type": "TIMESTAMP",
+            "description": "Waktu perubahan password"
+          },
+          {
+            "name": "failed_attempts",
+            "type": "INTEGER",
+            "description": "Jumlah login gagal",
+            "nullable": false,
+            "default": 0
+          },
+          {
+            "name": "locked_until",
+            "type": "TIMESTAMP",
+            "description": "Waktu berakhirnya penguncian akun"
+          },
+          {
+            "name": "created_at",
+            "type": "TIMESTAMP",
+            "description": "Tanggal dibuat",
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "updated_at",
+            "type": "TIMESTAMP",
+            "description": "Tanggal diperbarui",
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [
+          "customer_id"
+        ]
+      },
+      "customer_sessions": {
+        "primaryKey": "id",
+        "fields": [
+          {
+            "name": "id",
+            "type": "UUID",
+            "description": "Primary Key",
+            "primaryKey": true,
+            "nullable": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "name": "customer_id",
+            "type": "UUID",
+            "description": "FK ke customers.id",
+            "nullable": false,
+            "references": "customers.id"
+          },
+          {
+            "name": "access_token_hash",
+            "type": "TEXT",
+            "description": "Hash access token",
+            "nullable": false,
+            "unique": true
+          },
+          {
+            "name": "refresh_token_hash",
+            "type": "TEXT",
+            "description": "Hash refresh token",
+            "nullable": false,
+            "unique": true
+          },
+          {
+            "name": "expires_at",
+            "type": "TIMESTAMP",
+            "description": "Masa berlaku access token",
+            "nullable": false
+          },
+          {
+            "name": "refresh_expires_at",
+            "type": "TIMESTAMP",
+            "description": "Masa berlaku refresh token",
+            "nullable": false
+          },
+          {
+            "name": "revoked_at",
+            "type": "TIMESTAMP",
+            "description": "Waktu sesi dicabut"
+          },
+          {
+            "name": "user_agent",
+            "type": "TEXT",
+            "description": "Informasi perangkat/browser"
+          },
+          {
+            "name": "ip_address",
+            "type": "INET",
+            "description": "Alamat IP"
+          },
+          {
+            "name": "last_used_at",
+            "type": "TIMESTAMP",
+            "description": "Aktivitas terakhir"
+          },
+          {
+            "name": "created_at",
+            "type": "TIMESTAMP",
+            "description": "Tanggal sesi dibuat",
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [
+          "customer_id",
+          "expires_at",
+          "refresh_expires_at"
+        ]
+      },
+      "password_reset_tokens": {
+        "primaryKey": "id",
+        "fields": [
+          {
+            "name": "id",
+            "type": "UUID",
+            "description": "Primary Key",
+            "primaryKey": true,
+            "nullable": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "name": "customer_id",
+            "type": "UUID",
+            "description": "FK ke customers.id",
+            "nullable": false,
+            "references": "customers.id"
+          },
+          {
+            "name": "token_hash",
+            "type": "TEXT",
+            "description": "Hash token pemulihan",
+            "nullable": false,
+            "unique": true
+          },
+          {
+            "name": "expires_at",
+            "type": "TIMESTAMP",
+            "description": "Masa berlaku token",
+            "nullable": false
+          },
+          {
+            "name": "used_at",
+            "type": "TIMESTAMP",
+            "description": "Waktu token digunakan"
+          },
+          {
+            "name": "created_at",
+            "type": "TIMESTAMP",
+            "description": "Tanggal dibuat",
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [
+          "customer_id",
+          "expires_at"
+        ]
+      },
+      "wishlists": {
+        "primaryKey": "id",
+        "fields": [
+          {
+            "name": "id",
+            "type": "UUID",
+            "description": "Primary Key",
+            "primaryKey": true,
+            "nullable": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "name": "customer_id",
+            "type": "UUID",
+            "description": "FK ke customers.id",
+            "nullable": false,
+            "references": "customers.id"
+          },
+          {
+            "name": "product_id",
+            "type": "UUID",
+            "description": "FK ke products.id",
+            "nullable": false,
+            "references": "products.id"
+          },
+          {
+            "name": "created_at",
+            "type": "TIMESTAMP",
+            "description": "Tanggal ditambahkan",
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "uniqueConstraints": [
+          [
+            "customer_id",
+            "product_id"
+          ]
+        ],
+        "indexes": [
+          "customer_id",
+          "product_id"
+        ]
+      },
+      "carts": {
+        "primaryKey": "id",
+        "fields": [
+          {
+            "name": "id",
+            "type": "UUID",
+            "description": "Primary Key",
+            "primaryKey": true,
+            "nullable": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "name": "customer_id",
+            "type": "UUID",
+            "description": "FK ke customers.id",
+            "nullable": false,
+            "unique": true,
+            "references": "customers.id"
+          },
+          {
+            "name": "cart_items",
+            "type": "JSONB",
+            "description": "Daftar item keranjang",
+            "nullable": false,
+            "default": "[]"
+          },
+          {
+            "name": "currency",
+            "type": "VARCHAR(10)",
+            "description": "Mata uang keranjang",
+            "nullable": false,
+            "default": "MYR"
+          },
+          {
+            "name": "created_at",
+            "type": "TIMESTAMP",
+            "description": "Tanggal dibuat",
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "updated_at",
+            "type": "TIMESTAMP",
+            "description": "Tanggal diperbarui",
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [
+          "customer_id"
+        ]
+      },
+      "orders": {
+        "primaryKey": "id",
+        "fields": [
+          {
+            "name": "id",
+            "type": "UUID",
+            "description": "Primary Key",
+            "primaryKey": true,
+            "nullable": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "name": "order_number",
+            "type": "VARCHAR(50)",
+            "description": "Nomor pesanan",
+            "nullable": false,
+            "unique": true
+          },
+          {
+            "name": "customer_id",
+            "type": "UUID",
+            "description": "FK ke customers.id",
+            "nullable": false,
+            "references": "customers.id"
+          },
+          {
+            "name": "status",
+            "type": "VARCHAR(50)",
+            "description": "Status pesanan",
+            "nullable": false,
+            "default": "pending"
+          },
+          {
+            "name": "payment_status",
+            "type": "VARCHAR(50)",
+            "description": "Status pembayaran",
+            "nullable": false,
+            "default": "pending"
+          },
+          {
+            "name": "fulfillment_status",
+            "type": "VARCHAR(50)",
+            "description": "Status pemenuhan",
+            "nullable": false,
+            "default": "unfulfilled"
+          },
+          {
+            "name": "currency",
+            "type": "VARCHAR(10)",
+            "description": "Mata uang",
+            "nullable": false,
+            "default": "MYR"
+          },
+          {
+            "name": "subtotal",
+            "type": "DECIMAL(15,2)",
+            "description": "Total sebelum biaya/diskon",
+            "nullable": false,
+            "default": 0
+          },
+          {
+            "name": "discount_total",
+            "type": "DECIMAL(15,2)",
+            "description": "Total diskon",
+            "nullable": false,
+            "default": 0
+          },
+          {
+            "name": "shipping_fee",
+            "type": "DECIMAL(15,2)",
+            "description": "Biaya pengiriman",
+            "nullable": false,
+            "default": 0
+          },
+          {
+            "name": "tax_total",
+            "type": "DECIMAL(15,2)",
+            "description": "Total pajak",
+            "nullable": false,
+            "default": 0
+          },
+          {
+            "name": "grand_total",
+            "type": "DECIMAL(15,2)",
+            "description": "Total akhir",
+            "nullable": false,
+            "default": 0
+          },
+          {
+            "name": "order_items",
+            "type": "JSONB",
+            "description": "Snapshot item pesanan",
+            "nullable": false,
+            "default": "[]"
+          },
+          {
+            "name": "shipping_address",
+            "type": "JSONB",
+            "description": "Snapshot alamat pengiriman"
+          },
+          {
+            "name": "billing_address",
+            "type": "JSONB",
+            "description": "Snapshot alamat penagihan"
+          },
+          {
+            "name": "payment_method",
+            "type": "VARCHAR(100)",
+            "description": "Metode pembayaran"
+          },
+          {
+            "name": "payment_reference",
+            "type": "VARCHAR(255)",
+            "description": "Referensi pembayaran"
+          },
+          {
+            "name": "notes",
+            "type": "TEXT",
+            "description": "Catatan pesanan"
+          },
+          {
+            "name": "placed_at",
+            "type": "TIMESTAMP",
+            "description": "Waktu pesanan dibuat"
+          },
+          {
+            "name": "created_at",
+            "type": "TIMESTAMP",
+            "description": "Tanggal dibuat",
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "updated_at",
+            "type": "TIMESTAMP",
+            "description": "Tanggal diperbarui",
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [
+          "order_number",
+          "customer_id",
+          "status",
+          "payment_status",
+          "placed_at"
+        ]
+      }
+    },
+    "primaryKeyType": "UUID",
+    "relationships": [
+      {
+        "from": "customer_credentials.customer_id",
+        "to": "customers.id",
+        "type": "one-to-one"
+      },
+      {
+        "from": "customer_sessions.customer_id",
+        "to": "customers.id",
+        "type": "many-to-one"
+      },
+      {
+        "from": "password_reset_tokens.customer_id",
+        "to": "customers.id",
+        "type": "many-to-one"
+      },
+      {
+        "from": "wishlists.customer_id",
+        "to": "customers.id",
+        "type": "many-to-one"
+      },
+      {
+        "from": "wishlists.product_id",
+        "to": "products.id",
+        "type": "many-to-one"
+      },
+      {
+        "from": "carts.customer_id",
+        "to": "customers.id",
+        "type": "one-to-one"
+      },
+      {
+        "from": "orders.customer_id",
+        "to": "customers.id",
+        "type": "many-to-one"
+      }
+    ]
   },
   "storage": {
     "provider": "supabase-storage",
