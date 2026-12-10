@@ -80,6 +80,33 @@
         "overflowY": "auto",
         "minHeight": 0
       }
+    },
+    "zoom": {
+      "enabled": false,
+      "policy": "disable-all-page-zoom",
+      "viewport": {
+        "width": "device-width",
+        "initialScale": 1,
+        "minimumScale": 1,
+        "maximumScale": 1,
+        "userScalable": false,
+        "viewportFit": "cover"
+      },
+      "prevention": {
+        "pinchZoom": true,
+        "doubleTapZoom": true,
+        "ctrlOrMetaPlusMinusZoom": true,
+        "ctrlOrMetaZeroResetZoom": true,
+        "ctrlOrMetaMouseWheelZoom": true,
+        "browserGestureZoom": true
+      },
+      "implementation": {
+        "viewportMetaRequired": true,
+        "touchAction": "pan-x pan-y",
+        "preventDefaultForZoomGestures": true,
+        "preventDefaultForZoomKeyboardShortcuts": true,
+        "preventDefaultForZoomWheelGestures": true
+      }
     }
   },
   "catalog": {
