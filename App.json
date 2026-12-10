@@ -144,7 +144,10 @@
     "customerCheckout": true,
     "orderTracking": true,
     "payment": true,
-    "guestCart": true
+    "guestCart": true,
+    "paymentProcessing": false,
+    "paymentMethodSelection": true,
+    "paymentGatewayIntegration": false
   },
   "authentication": {
     "provider": "custom",
@@ -766,16 +769,16 @@
           {
             "name": "status",
             "type": "VARCHAR(50)",
-            "description": "Status pesanan",
+            "description": "Order lifecycle status; starts pending_confirmation until customer approves in WhatsApp Flow",
             "nullable": false,
-            "default": "pending"
+            "default": "pending_confirmation"
           },
           {
             "name": "payment_status",
             "type": "VARCHAR(50)",
-            "description": "Status pembayaran",
+            "description": "Payment is not processed by TRX Apps; only the selected payment method is stored",
             "nullable": false,
-            "default": "pending"
+            "default": "not_processed"
           },
           {
             "name": "fulfillment_status",
@@ -846,7 +849,7 @@
           {
             "name": "payment_method",
             "type": "VARCHAR(100)",
-            "description": "Metode pembayaran"
+            "description": "Customer-selected payment method in TRX Apps; stored for reference only, no payment processing"
           },
           {
             "name": "payment_reference",
@@ -876,6 +879,18 @@
             "description": "Tanggal diperbarui",
             "nullable": false,
             "default": "now()"
+          },
+          {
+            "name": "whatsapp_confirmation_status",
+            "type": "VARCHAR(50)",
+            "description": "WhatsApp order confirmation state",
+            "nullable": false,
+            "default": "pending"
+          },
+          {
+            "name": "whatsapp_confirmed_at",
+            "type": "TIMESTAMP",
+            "description": "Timestamp of verified customer approval in WhatsApp Flow"
           }
         ],
         "indexes": [
@@ -883,7 +898,8 @@
           "customer_id",
           "status",
           "payment_status",
-          "placed_at"
+          "placed_at",
+          "whatsapp_confirmation_status"
         ]
       }
     },
@@ -1255,27 +1271,69 @@
       {
         "id": "payment-method",
         "screen": "CheckoutPayment",
-        "action": "Select supported payment method"
+        "action": "Select one payment method in TRX Apps; selection is informational and stored with the order only",
+        "methods": [
+          {
+            "label": "Cash (Tunai) – MYR (Ringgit Malaysia)",
+            "value": "cash"
+          },
+          {
+            "label": "DuitNow QR",
+            "value": "duitnow_qr"
+          },
+          {
+            "label": "Touch 'n Go eWallet",
+            "value": "tng_ewallet"
+          },
+          {
+            "label": "FPX Online Banking",
+            "value": "fpx"
+          },
+          {
+            "label": "GrabPay",
+            "value": "grabpay"
+          },
+          {
+            "label": "ShopeePay",
+            "value": "shopeepay"
+          },
+          {
+            "label": "Apple Pay",
+            "value": "apple_pay"
+          }
+        ]
       },
       {
-        "id": "create-order",
-        "action": "Create order with immutable item and address snapshots; set order and payment status to pending"
+        "id": "place-order",
+        "action": "Create and save the order in Supabase when Place Order is tapped; generate order UUID and order number; save immutable item and address snapshots, selected payment method and totals",
+        "initialStatus": "pending_confirmation",
+        "initialPaymentStatus": "not_processed",
+        "onSuccess": "OpenWhatsAppOrder"
       },
       {
-        "id": "process-payment",
-        "action": "Initiate and verify payment through trusted server-side payment integration",
-        "onSuccess": "PaymentSucceeded",
-        "onFailure": "PaymentFailed"
+        "id": "open-whatsapp-order",
+        "action": "Open WhatsApp using a click-to-chat link with the store WhatsApp number and a prefilled message containing the order number/order ID; customer sends the message to initiate the WhatsApp conversation",
+        "destination": "WhatsAppIncomingMessage"
       },
       {
-        "id": "payment-succeeded",
-        "action": "Set payment_status to paid; set order status to processing; clear purchased Bag items",
+        "id": "whatsapp-incoming-message",
+        "action": "WhatsApp Cloud API webhook receives the customer's incoming order message, validates the order reference and customer association, then sends the order confirmation WhatsApp Flow",
+        "destination": "WhatsAppOrderConfirmationFlow"
+      },
+      {
+        "id": "whatsapp-order-confirmation-flow",
+        "action": "Show order summary and request customer approval or rejection through WhatsApp Flow; validate the Flow response and order ownership server-side",
+        "onApproved": "ConfirmOrder",
+        "onRejected": "RejectOrder"
+      },
+      {
+        "id": "confirm-order",
+        "action": "Atomically update order status to processing after verified customer approval; keep payment_status as not_processed; send order confirmation notification to the customer using WhatsApp Cloud API",
         "destination": "OrderConfirmation"
       },
       {
-        "id": "payment-failed",
-        "action": "Set payment_status to failed; retain order/payment reference for reconciliation and allow retry or another payment method",
-        "destination": "OrderPaymentRetry"
+        "id": "reject-order",
+        "action": "Update order status to cancelled after verified customer rejection; keep payment_status as not_processed; send cancellation notification using WhatsApp Cloud API"
       },
       {
         "id": "fulfillment",
@@ -1302,10 +1360,18 @@
       "orderItemsSnapshot": true,
       "shippingAddressSnapshot": true,
       "billingAddressSnapshot": true,
-      "paymentVerificationServerSide": true
+      "paymentProcessingEnabled": false,
+      "paymentGatewayIntegration": false,
+      "paymentMethodSelectionOnly": true,
+      "paymentMethodStoredWithOrder": true,
+      "orderSavedBeforeWhatsApp": true,
+      "whatsappCustomerMustSendPrefilledMessage": true,
+      "whatsappFlowApprovalRequiredBeforeProcessing": true,
+      "verifiedWebhookAndFlowResponse": true,
+      "idempotentOrderConfirmation": true
     },
     "orderStatuses": [
-      "pending",
+      "pending_confirmation",
       "processing",
       "shipped",
       "delivered",
@@ -1313,10 +1379,7 @@
       "refunded"
     ],
     "paymentStatuses": [
-      "pending",
-      "paid",
-      "failed",
-      "refunded"
+      "not_processed"
     ],
     "fulfillmentStatuses": [
       "unfulfilled",
@@ -1324,7 +1387,23 @@
       "shipped",
       "delivered",
       "cancelled"
-    ]
+    ],
+    "whatsapp": {
+      "provider": "WhatsApp Cloud API",
+      "initiation": "customer-opens-click-to-chat-link-and-sends-prefilled-order-reference",
+      "inboundWebhook": "Receive incoming customer message and associate it with the saved order",
+      "flow": "Send WhatsApp Flow after validating the incoming order reference",
+      "responseWebhook": "Verify and process the WhatsApp Flow completion response",
+      "approval": "Set order status to processing and send confirmation message through WhatsApp Cloud API",
+      "rejection": "Set order status to cancelled and send cancellation message through WhatsApp Cloud API",
+      "secrets": "Store WhatsApp access token, phone number ID, app secret and webhook verification token in Supabase Edge Function secrets; never commit secrets to App.json or frontend",
+      "security": [
+        "Verify webhook authenticity",
+        "Validate order number and customer phone association",
+        "Prevent duplicate Flow submissions from applying multiple transitions",
+        "Use server-side status transition validation"
+      ]
+    }
   },
   "screenFlow": {
     "entry": "AppLaunch",
@@ -2163,69 +2242,91 @@
       {
         "id": "CheckoutPayment",
         "group": "checkout",
-        "purpose": "Choose an available payment method and initiate payment for the validated order.",
+        "purpose": "Select one payment method to be recorded with the order. TRX Apps does not process or verify payments.",
         "layout": [
           "PageHeader",
           "OrderTotal",
           "PaymentMethodList",
-          "PaymentTerms"
+          "PaymentInformation"
         ],
         "data": [
           "supported payment methods",
           "order total",
-          "payment eligibility"
+          "selected payment method"
         ],
         "interactions": [
-          "Select payment method",
-          "Review payment details",
-          "Pay now"
+          "Select one payment method"
         ],
         "bottomAction": {
-          "label": "Pay Now",
-          "action": "create-order-and-initiate-payment",
+          "label": "Place Order",
+          "action": "save-order-and-open-whatsapp",
           "enabledWhen": "payment-method-selected-and-order-valid"
         },
         "states": [
-          "loading payment methods",
-          "no payment method available",
-          "processing initiation",
-          "payment initiation error"
-        ]
+          "loading order creation",
+          "order creation error",
+          "payment method selected"
+        ],
+        "paymentMethods": [
+          {
+            "label": "Cash (Tunai) – MYR (Ringgit Malaysia)",
+            "value": "cash"
+          },
+          {
+            "label": "DuitNow QR",
+            "value": "duitnow_qr"
+          },
+          {
+            "label": "Touch 'n Go eWallet",
+            "value": "tng_ewallet"
+          },
+          {
+            "label": "FPX Online Banking",
+            "value": "fpx"
+          },
+          {
+            "label": "GrabPay",
+            "value": "grabpay"
+          },
+          {
+            "label": "ShopeePay",
+            "value": "shopeepay"
+          },
+          {
+            "label": "Apple Pay",
+            "value": "apple_pay"
+          }
+        ],
+        "note": "Payment method selection only. No payment gateway, payment initiation, payment verification or transaction backend."
       },
       {
         "id": "PaymentProcessing",
         "group": "checkout",
-        "purpose": "Show the payment progress while the server verifies the payment result.",
+        "purpose": "Deprecated in this order flow; TRX Apps does not process payments.",
         "layout": [
-          "PaymentStatusIndicator",
-          "ProgressMessage",
-          "OrderReference"
+          "PageHeader",
+          "InformationState"
         ],
         "data": [
           "order reference",
           "payment reference",
           "server-verified payment status"
         ],
-        "interactions": [
-          "Wait for server confirmation",
-          "Recover or refresh payment status safely"
-        ],
+        "interactions": [],
         "bottomAction": null,
         "states": [
-          "processing",
-          "payment successful routes to OrderConfirmation",
-          "payment failed routes to OrderPaymentRetry",
-          "pending or unknown result remains recoverable"
+          "not-used"
         ],
         "security": [
           "never trust client-only payment success",
           "verify payment server-side"
-        ]
+        ],
+        "note": "No payment processing screen is used because payment is not processed in TRX Apps."
       },
       {
         "id": "OrderConfirmation",
         "group": "checkout",
-        "purpose": "Confirm a successfully paid order and provide its reference and next steps.",
+        "purpose": "Display the order after customer approval through WhatsApp Flow.",
         "layout": [
           "SuccessIndicator",
           "ConfirmationMessage",
@@ -2235,9 +2336,11 @@
           "ContinueShoppingLink"
         ],
         "data": [
-          "order details",
-          "payment status",
-          "shipping address snapshot"
+          "order number",
+          "order status",
+          "selected payment method",
+          "order items",
+          "order total"
         ],
         "interactions": [
           "View order details",
@@ -2252,7 +2355,8 @@
           "loading confirmation",
           "confirmed paid order",
           "confirmation retrieval error"
-        ]
+        ],
+        "note": "Order enters processing only after a verified WhatsApp Flow approval."
       },
       {
         "id": "AccountDashboard",
@@ -2483,14 +2587,10 @@
       {
         "id": "OrderPaymentRetry",
         "group": "order",
-        "purpose": "Allow a customer to recover an order whose payment failed or remains unpaid.",
+        "purpose": "Not used; TRX Apps does not process payments.",
         "layout": [
           "PageHeader",
-          "PaymentStatus",
-          "OrderReference",
-          "AmountDue",
-          "PaymentMethodSelector",
-          "RetryInformation"
+          "InformationState"
         ],
         "data": [
           "order reference",
@@ -2498,24 +2598,16 @@
           "eligible payment methods",
           "payment status"
         ],
-        "interactions": [
-          "Select another payment method",
-          "Retry payment",
-          "Refresh payment status"
-        ],
+        "interactions": [],
         "bottomAction": {
           "label": "Retry Payment",
           "action": "retry-order-payment",
           "enabledWhen": "order-payment-retry-eligible-and-method-selected"
         },
         "states": [
-          "loading payment state",
-          "retry available",
-          "payment pending",
-          "payment successful",
-          "retry failed",
-          "order no longer payable"
-        ]
+          "not-used"
+        ],
+        "note": "No payment retry flow because there is no payment gateway integration."
       }
     ],
     "projectStructure": {
