@@ -148,10 +148,22 @@
       "password_reset_tokens",
       "wishlists",
       "carts",
-      "cart_items",
-      "orders",
-      "order_items"
+      "orders"
     ],
+    "jsonbColumns": {
+      "carts": {
+        "cart_items": {
+          "type": "jsonb",
+          "description": "Cart line items embedded in the carts row"
+        }
+      },
+      "orders": {
+        "order_items": {
+          "type": "jsonb",
+          "description": "Order line items embedded in the orders row"
+        }
+      }
+    },
     "security": {
       "rowLevelSecurity": true,
       "credentialTablesClientAccess": false,
