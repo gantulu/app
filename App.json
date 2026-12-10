@@ -1518,42 +1518,57 @@
     "layout": {
       "hierarchy": [
         "AppLayout",
-        "PageContainer",
         "PageHeader",
-        "ScrollableContent",
-        "PageComponents",
+        "MainContent",
         "BottomAction (conditional)",
         "BottomNavigation (main navigation only)"
       ],
-      "scrollableContent": {
+      "appLayout": {
+        "display": "flex",
+        "flexDirection": "column",
+        "height": "100%"
+      },
+      "mainContent": {
         "flex": 1,
         "minHeight": 0,
+        "scrollable": true,
         "overflowY": "auto",
-        "reserveBottomActionSpace": true
+        "scrollContainer": true
+      },
+      "flow": {
+        "positioning": "natural-document-flow",
+        "useFixedPosition": false,
+        "useAbsolutePosition": false,
+        "note": "PageHeader, MainContent, BottomAction, and BottomNavigation remain in the normal flex layout flow. MainContent is the only scrollable region."
       }
     },
     "bottomAction": {
       "component": "BottomAction",
       "enabled": true,
-      "position": "replace",
-      "behavior": "fixed-bottom-primary-action",
+      "position": "natural-flow",
+      "behavior": "natural-flow-bottom-action",
       "replaces": "BottomNavigation",
       "secondaryAction": {
         "enabled": true,
         "required": false,
         "behavior": "optional"
       },
-      "safeArea": "respect-device-safe-area",
+      "safeArea": "respect-device-safe-area-through-padding",
       "fullWidth": true,
       "visibility": "only-on-screens-with-primary-action",
-      "contentInset": "prevent-scroll-content-obstruction",
+      "contentInset": "not-required-bottom-action-is-outside-main-content",
       "states": [
         "default",
         "loading",
         "disabled",
         "error"
       ],
-      "usage": "Reusable shared component for each screen with a primary action"
+      "usage": "Reusable shared component for each screen with a primary action",
+      "positioning": {
+        "mode": "natural-document-flow",
+        "fixed": false,
+        "absolute": false
+      }
     },
     "bottomNavigation": {
       "component": "BottomNavigation",
@@ -1565,7 +1580,13 @@
         "Search",
         "Bag",
         "Account"
-      ]
+      ],
+      "position": "natural-flow",
+      "positioning": {
+        "mode": "natural-document-flow",
+        "fixed": false,
+        "absolute": false
+      }
     },
     "screenComponents": {
       "Home": [
