@@ -182,7 +182,111 @@
     "supabasePublishableKey": "sb_publishable_Vysddy5_b0uZ3iKgnkDTIw_X5O1pBEd",
     "privilegedOperations": "edge-functions",
     "serviceRoleKeyInClient": false,
-    "secretKeyStorage": "supabase-edge-function-secrets"
+    "secretKeyStorage": "supabase-edge-function-secrets",
+    "edgeFunctions": [
+      {
+        "name": "create-order",
+        "exposure": "authenticated-client-invoked",
+        "purpose": "Create a customer order before opening WhatsApp.",
+        "authentication": "Validate the custom TRX Apps customer session server-side; Supabase Auth is not used.",
+        "responsibilities": [
+          "Validate customer session and derive customer_id from the verified session, never from trusted client input.",
+          "Re-read products, selected variants, inventory, prices, discounts, shipping and tax from trusted database sources and recalculate totals server-side.",
+          "Validate payment_method against the configured selection-only allowlist; do not initiate, collect, verify or process payment.",
+          "Create order with immutable order_items, shipping_address and billing_address snapshots; generate order UUID and order number.",
+          "Set status to pending_confirmation, payment_status to not_processed and whatsapp_confirmation_status to pending.",
+          "Return only the order reference and click-to-chat URL data needed by the client."
+        ],
+        "security": [
+          "Never trust client-supplied customer_id, prices, totals, inventory or order status.",
+          "Use parameterized database operations and enforce ownership.",
+          "Do not expose service-role credentials."
+        ]
+      },
+      {
+        "name": "whatsapp-webhook",
+        "exposure": "public-meta-webhook",
+        "purpose": "Receive WhatsApp Cloud API verification requests, inbound messages, Flow completion replies and message status callbacks.",
+        "methods": {
+          "GET": "Validate hub.mode, hub.verify_token and hub.challenge using the configured webhook verification token.",
+          "POST": "Read the raw request body and verify X-Hub-Signature-256 using HMAC-SHA256 and the Meta App Secret before parsing or acting on the event."
+        },
+        "responsibilities": [
+          "Validate webhook signature with constant-time comparison and reject invalid signatures.",
+          "Persist/deduplicate provider event and message identifiers in whatsapp_events.",
+          "Acknowledge valid webhook delivery promptly; process durable events asynchronously or through an internal worker path.",
+          "Route eligible inbound customer messages to send-order-flow.",
+          "Parse Native Flow completion replies (including interactive nfm_reply response data), then invoke process-order-confirmation.",
+          "Track outbound message status callbacks and update related outbox/order delivery metadata.",
+          "Handle retries safely and make all event handling idempotent."
+        ],
+        "security": [
+          "HTTPS only.",
+          "Never trust unverified webhook bodies.",
+          "Do not log access tokens, App Secret, verify token, encryption keys or raw sensitive customer data."
+        ]
+      },
+      {
+        "name": "send-order-flow",
+        "exposure": "internal-edge-function",
+        "purpose": "Validate the inbound order conversation and send the dynamic order-confirmation WhatsApp Flow.",
+        "responsibilities": [
+          "Resolve the incoming WhatsApp sender to the customer and the referenced order.",
+          "Require sender phone to match the order customer's normalized phone and require order status pending_confirmation.",
+          "Check WhatsApp customer-service window and approved-template fallback requirements before sending; respect recorded opt-in.",
+          "Generate a cryptographically random, one-time flow_token, persist only its hash and expiry on the order, and bind it to the order/customer.",
+          "Enqueue the Flow message in whatsapp_outbox and send via Graph API POST /{PHONE_NUMBER_ID}/messages.",
+          "Persist the returned WhatsApp message ID and delivery state."
+        ],
+        "security": [
+          "Internal invocation only; authenticate caller/service context.",
+          "Do not accept arbitrary order/customer identifiers without revalidation.",
+          "Never store or log the raw flow_token."
+        ]
+      },
+      {
+        "name": "whatsapp-flow-endpoint",
+        "exposure": "public-meta-flow-endpoint",
+        "purpose": "Provide encrypted, server-driven dynamic data exchange for WhatsApp Flow.",
+        "protocol": {
+          "transport": "HTTPS POST",
+          "encryption": "RSA-2048 private-key decryption of Meta-encrypted request envelope and AES-GCM payload decryption/encryption according to the current Meta WhatsApp Flows endpoint protocol.",
+          "healthCheck": "Implement Meta Flow endpoint health-check request and valid response.",
+          "versioning": "Use the current Meta-supported Flow JSON/data_api_version at implementation time; do not hardcode an obsolete version."
+        },
+        "responsibilities": [
+          "Decrypt and validate each Flow data-exchange request.",
+          "Validate flow_token against the stored hash, expiry, order, customer and pending order state.",
+          "Fetch authoritative order items, totals and shipping summary from the database and return only the fields needed by the Flow screen.",
+          "Validate navigation/action requests and reject stale, expired, replayed or unauthorized tokens.",
+          "Encrypt and return the response in the exact Meta Flow endpoint envelope format."
+        ],
+        "security": [
+          "Keep RSA private key and encryption secrets in Supabase Edge Function secrets.",
+          "Register the matching public key with Meta.",
+          "Never expose decrypted private data beyond the authorized order context.",
+          "Treat Flow UI values as untrusted; final approval is validated again by the webhook processor."
+        ]
+      },
+      {
+        "name": "process-order-confirmation",
+        "exposure": "internal-edge-function",
+        "purpose": "Apply the customer's verified WhatsApp Flow approval or rejection to the order exactly once.",
+        "responsibilities": [
+          "Accept only a verified webhook event and validate the one-time flow_token, token expiry, order mapping, sender phone and pending status.",
+          "Validate the decision against the allowed approval/rejection values; do not trust client or Flow UI status alone.",
+          "Perform an atomic conditional state transition: approval sets status processing and whatsapp_confirmation_status approved; rejection sets status cancelled and status rejected.",
+          "Set whatsapp_confirmation_received_at and whatsapp_confirmed_at consistently; reject duplicate, replayed or late responses.",
+          "Keep payment_status not_processed regardless of the customer's order confirmation.",
+          "Write a uniquely keyed notification job to whatsapp_outbox in the same transaction as the order transition."
+        ],
+        "security": [
+          "Use transaction/conditional update semantics to prevent concurrent double transitions.",
+          "Enforce one-time token consumption and idempotency.",
+          "Only internal trusted invocation; never expose as an unauthenticated client endpoint."
+        ]
+      }
+    ]
   },
   "database": {
     "tables": [
@@ -193,7 +297,9 @@
       "password_reset_tokens",
       "wishlists",
       "carts",
-      "orders"
+      "orders",
+      "whatsapp_events",
+      "whatsapp_outbox"
     ],
     "jsonbColumns": {
       "products": {
@@ -231,6 +337,18 @@
           "type": "jsonb",
           "description": "Snapshot alamat penagihan"
         }
+      },
+      "whatsapp_events": {
+        "raw_payload": {
+          "type": "jsonb",
+          "description": "Verified inbound WhatsApp webhook event payload, minimized to the data needed for processing; exclude secrets."
+        }
+      },
+      "whatsapp_outbox": {
+        "payload": {
+          "type": "jsonb",
+          "description": "Message request payload to be sent to WhatsApp Cloud API."
+        }
       }
     },
     "security": {
@@ -238,7 +356,13 @@
       "credentialTablesClientAccess": false,
       "sessionTablesClientAccess": false,
       "passwordResetTablesClientAccess": false,
-      "privateOperationsThroughEdgeFunctions": true
+      "privateOperationsThroughEdgeFunctions": true,
+      "whatsappEventsClientAccess": false,
+      "whatsappOutboxClientAccess": false,
+      "whatsappWebhookSignatureVerification": true,
+      "whatsappFlowTokenRawStorage": false,
+      "whatsappPrivateOperationsThroughEdgeFunctions": true,
+      "note": "WhatsApp event and outbox records are server-managed only. Enable RLS and deny direct client access; process via trusted Edge Functions."
     },
     "tableDefinitions": {
       "products": {
@@ -882,15 +1006,48 @@
           },
           {
             "name": "whatsapp_confirmation_status",
-            "type": "VARCHAR(50)",
-            "description": "WhatsApp order confirmation state",
+            "type": "VARCHAR(30)",
+            "description": "WhatsApp Flow confirmation lifecycle status.",
             "nullable": false,
-            "default": "pending"
+            "default": "pending",
+            "allowedValues": [
+              "pending",
+              "flow_sent",
+              "approved",
+              "rejected",
+              "expired",
+              "failed"
+            ]
           },
           {
             "name": "whatsapp_confirmed_at",
             "type": "TIMESTAMP",
             "description": "Timestamp of verified customer approval in WhatsApp Flow"
+          },
+          {
+            "name": "whatsapp_flow_token_hash",
+            "type": "TEXT",
+            "description": "Hash of the one-time WhatsApp Flow token; never store the raw token."
+          },
+          {
+            "name": "whatsapp_flow_token_expires_at",
+            "type": "TIMESTAMP",
+            "description": "Expiry time for the one-time WhatsApp Flow token."
+          },
+          {
+            "name": "whatsapp_flow_message_id",
+            "type": "VARCHAR(255)",
+            "description": "WhatsApp Cloud API message ID used to deliver the order confirmation Flow."
+          },
+          {
+            "name": "whatsapp_confirmation_received_at",
+            "type": "TIMESTAMP",
+            "description": "Timestamp when the verified WhatsApp Flow response was received."
+          },
+          {
+            "name": "whatsapp_last_error",
+            "type": "TEXT",
+            "description": "Last WhatsApp delivery or confirmation processing error; do not store secrets."
           }
         ],
         "indexes": [
@@ -899,7 +1056,220 @@
           "status",
           "payment_status",
           "placed_at",
-          "whatsapp_confirmation_status"
+          "whatsapp_confirmation_status",
+          "whatsapp_flow_token_expires_at",
+          "whatsapp_flow_message_id"
+        ]
+      },
+      "whatsapp_events": {
+        "primaryKey": "id",
+        "fields": [
+          {
+            "name": "id",
+            "type": "UUID",
+            "description": "Primary Key",
+            "primaryKey": true,
+            "nullable": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "name": "provider_event_id",
+            "type": "VARCHAR(255)",
+            "description": "Stable provider event/message identifier used for webhook deduplication.",
+            "nullable": false,
+            "unique": true
+          },
+          {
+            "name": "event_type",
+            "type": "VARCHAR(100)",
+            "description": "WhatsApp webhook event type.",
+            "nullable": false
+          },
+          {
+            "name": "message_id",
+            "type": "VARCHAR(255)",
+            "description": "WhatsApp message ID when present."
+          },
+          {
+            "name": "phone_number_id",
+            "type": "VARCHAR(100)",
+            "description": "Business phone number ID that received the event."
+          },
+          {
+            "name": "wa_id",
+            "type": "VARCHAR(50)",
+            "description": "WhatsApp sender ID/phone identity when present."
+          },
+          {
+            "name": "order_id",
+            "type": "UUID",
+            "description": "Associated TRX Apps order.",
+            "references": "orders.id"
+          },
+          {
+            "name": "raw_payload",
+            "type": "JSONB",
+            "description": "Minimized verified event payload required for processing."
+          },
+          {
+            "name": "processing_status",
+            "type": "VARCHAR(30)",
+            "description": "Event processing state.",
+            "nullable": false,
+            "default": "received",
+            "allowedValues": [
+              "received",
+              "processing",
+              "processed",
+              "ignored",
+              "failed"
+            ]
+          },
+          {
+            "name": "attempt_count",
+            "type": "INTEGER",
+            "description": "Number of processing attempts.",
+            "nullable": false,
+            "default": 0
+          },
+          {
+            "name": "received_at",
+            "type": "TIMESTAMP",
+            "description": "Webhook receipt time.",
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "processed_at",
+            "type": "TIMESTAMP",
+            "description": "Successful or terminal processing time."
+          },
+          {
+            "name": "last_error",
+            "type": "TEXT",
+            "description": "Last processing error without secrets."
+          }
+        ],
+        "indexes": [
+          "provider_event_id",
+          "message_id",
+          "order_id",
+          "processing_status",
+          "received_at"
+        ]
+      },
+      "whatsapp_outbox": {
+        "primaryKey": "id",
+        "fields": [
+          {
+            "name": "id",
+            "type": "UUID",
+            "description": "Primary Key",
+            "primaryKey": true,
+            "nullable": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "name": "event_key",
+            "type": "VARCHAR(255)",
+            "description": "Unique idempotency key for the intended outbound message.",
+            "nullable": false,
+            "unique": true
+          },
+          {
+            "name": "order_id",
+            "type": "UUID",
+            "description": "Associated TRX Apps order.",
+            "references": "orders.id"
+          },
+          {
+            "name": "recipient_phone",
+            "type": "VARCHAR(50)",
+            "description": "Normalized recipient WhatsApp phone number.",
+            "nullable": false
+          },
+          {
+            "name": "message_type",
+            "type": "VARCHAR(50)",
+            "description": "Outbound message purpose.",
+            "nullable": false,
+            "allowedValues": [
+              "order_flow",
+              "order_approved",
+              "order_rejected",
+              "generic_notification"
+            ]
+          },
+          {
+            "name": "payload",
+            "type": "JSONB",
+            "description": "WhatsApp Cloud API message payload.",
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": "VARCHAR(30)",
+            "description": "Outbox delivery state.",
+            "nullable": false,
+            "default": "queued",
+            "allowedValues": [
+              "queued",
+              "sending",
+              "sent",
+              "failed",
+              "cancelled"
+            ]
+          },
+          {
+            "name": "attempt_count",
+            "type": "INTEGER",
+            "description": "Number of send attempts.",
+            "nullable": false,
+            "default": 0
+          },
+          {
+            "name": "available_at",
+            "type": "TIMESTAMP",
+            "description": "Earliest time this message may be sent.",
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "provider_message_id",
+            "type": "VARCHAR(255)",
+            "description": "WhatsApp Cloud API message ID returned after send."
+          },
+          {
+            "name": "sent_at",
+            "type": "TIMESTAMP",
+            "description": "Successful API acceptance time."
+          },
+          {
+            "name": "last_error",
+            "type": "TEXT",
+            "description": "Last send error without credentials or secrets."
+          },
+          {
+            "name": "created_at",
+            "type": "TIMESTAMP",
+            "description": "Record creation time.",
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "updated_at",
+            "type": "TIMESTAMP",
+            "description": "Record update time.",
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [
+          "event_key",
+          "order_id",
+          "status",
+          "available_at",
+          "provider_message_id"
         ]
       }
     },
@@ -938,6 +1308,16 @@
       {
         "from": "orders.customer_id",
         "to": "customers.id",
+        "type": "many-to-one"
+      },
+      {
+        "from": "whatsapp_events.order_id",
+        "to": "orders.id",
+        "type": "many-to-one"
+      },
+      {
+        "from": "whatsapp_outbox.order_id",
+        "to": "orders.id",
         "type": "many-to-one"
       }
     ]
@@ -1368,7 +1748,17 @@
       "whatsappCustomerMustSendPrefilledMessage": true,
       "whatsappFlowApprovalRequiredBeforeProcessing": true,
       "verifiedWebhookAndFlowResponse": true,
-      "idempotentOrderConfirmation": true
+      "idempotentOrderConfirmation": true,
+      "dynamicWhatsAppFlowEndpoint": true,
+      "webhookSignatureVerification": true,
+      "webhookEventDeduplication": true,
+      "oneTimeExpiringFlowToken": true,
+      "encryptedFlowDataExchange": true,
+      "outboundMessageOutbox": true,
+      "whatsappEventLedger": true,
+      "atomicOrderConfirmation": true,
+      "approvedTemplateFallbackOutsideCustomerServiceWindow": true,
+      "customerOptInRequired": true
     },
     "orderStatuses": [
       "pending_confirmation",
@@ -1390,20 +1780,50 @@
     ],
     "whatsapp": {
       "provider": "WhatsApp Cloud API",
-      "initiation": "customer-opens-click-to-chat-link-and-sends-prefilled-order-reference",
-      "inboundWebhook": "Receive incoming customer message and associate it with the saved order",
+      "initiation": "Customer opens click-to-chat URL with prefilled order reference and manually sends the message; opening the link alone does not trigger a webhook.",
+      "inboundWebhook": "whatsapp-webhook verifies Meta signature, deduplicates the inbound event, associates sender and order, then invokes send-order-flow.",
       "flow": "Send WhatsApp Flow after validating the incoming order reference",
       "responseWebhook": "Verify and process the WhatsApp Flow completion response",
-      "approval": "Set order status to processing and send confirmation message through WhatsApp Cloud API",
-      "rejection": "Set order status to cancelled and send cancellation message through WhatsApp Cloud API",
+      "approval": "Atomically transition pending_confirmation to processing, mark WhatsApp confirmation approved, then enqueue confirmation notification.",
+      "rejection": "Atomically transition pending_confirmation to cancelled, mark WhatsApp confirmation rejected, then enqueue cancellation notification.",
       "secrets": "Store WhatsApp access token, phone number ID, app secret and webhook verification token in Supabase Edge Function secrets; never commit secrets to App.json or frontend",
       "security": [
         "Verify webhook authenticity",
         "Validate order number and customer phone association",
         "Prevent duplicate Flow submissions from applying multiple transitions",
         "Use server-side status transition validation"
+      ],
+      "architecture": "dynamic-flow-endpoint",
+      "flowDelivery": "send-order-flow validates customer/order ownership and pending status, issues a hashed one-time token, queues and sends the Flow through WhatsApp Cloud API.",
+      "dynamicEndpoint": "whatsapp-flow-endpoint decrypts Meta encrypted requests, validates token and order state, serves authoritative dynamic order data, and encrypts responses.",
+      "completion": "WhatsApp webhook receives the Native Flow completion reply and invokes process-order-confirmation.",
+      "idempotency": "Deduplicate inbound provider events and outbound messages using whatsapp_events.provider_event_id and whatsapp_outbox.event_key.",
+      "sessionWindow": "Send service messages/interactive Flow within the active 24-hour customer service window; outside it, use an eligible approved message template and enforce opt-in.",
+      "endpointSecurity": [
+        "HTTPS",
+        "Meta X-Hub-Signature-256 HMAC-SHA256 validation for webhook POST",
+        "RSA-2048/AES-GCM Flow endpoint encryption",
+        "One-time expiring flow_token stored as hash",
+        "Sender/order ownership validation",
+        "Atomic order state transition",
+        "Webhook and outbox idempotency"
       ]
-    }
+    },
+    "whatsappConfirmationStatuses": [
+      "pending",
+      "flow_sent",
+      "approved",
+      "rejected",
+      "expired",
+      "failed"
+    ],
+    "edgeFunctionSequence": [
+      "create-order",
+      "whatsapp-webhook",
+      "send-order-flow",
+      "whatsapp-flow-endpoint",
+      "process-order-confirmation"
+    ]
   },
   "screenFlow": {
     "entry": "AppLaunch",
