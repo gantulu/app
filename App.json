@@ -2,7 +2,11 @@
   "app": {
     "name": "TRX Apps",
     "type": "single-store-ecommerce",
-    "platforms": ["ios", "android", "web"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "layout": "mobile-first",
     "tagline": "A premium shopping experience"
   },
@@ -36,7 +40,13 @@
   },
   "navigation": {
     "type": "bottom-tab",
-    "items": ["Home", "Shop", "Search", "Bag", "Account"]
+    "items": [
+      "Home",
+      "Shop",
+      "Search",
+      "Bag",
+      "Account"
+    ]
   },
   "screens": [
     "Home",
@@ -50,6 +60,28 @@
     "OrderHistory",
     "OrderDetail"
   ],
+  "frontend": {
+    "framework": "react",
+    "bundler": "vite",
+    "language": "typescript",
+    "supabase": {
+      "provider": "supabase",
+      "supabaseUrl": "https://axednjikcambzbkxyqpp.supabase.co",
+      "supabasePublishableKey": "sb_publishable_Vysddy5_b0uZ3iKgnkDTIw_X5O1pBEd"
+    },
+    "layout": {
+      "root": {
+        "height": "100%",
+        "display": "flex",
+        "flexDirection": "column"
+      },
+      "content": {
+        "flex": 1,
+        "overflowY": "auto",
+        "minHeight": 0
+      }
+    }
+  },
   "catalog": {
     "source": "supabase-postgresql",
     "ownership": "first-party",
@@ -97,13 +129,6 @@
       "runtime": "supabase-edge-functions",
       "credentialAccessFromClient": false,
       "tokenValidation": "server-side"
-    }
-  },
-  "frontend": {
-    "supabase": {
-      "provider": "supabase",
-      "supabaseUrl": "https://axednjikcambzbkxyqpp.supabase.co",
-      "supabasePublishableKey": "sb_publishable_Vysddy5_b0uZ3iKgnkDTIw_X5O1pBEd"
     }
   },
   "backend": {
