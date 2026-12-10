@@ -1,0 +1,141 @@
+{
+  "app": {
+    "name": "TRX Apps",
+    "type": "single-store-ecommerce",
+    "platforms": ["ios", "android", "web"],
+    "layout": "mobile-first",
+    "tagline": "A premium shopping experience"
+  },
+  "store": {
+    "name": "TRX Apps",
+    "mode": "single",
+    "catalogOwnership": "first-party",
+    "currency": "MYR",
+    "locale": "en-MY"
+  },
+  "design": {
+    "inspiration": "Apple Store The Exchange TRX",
+    "style": "modern-ios",
+    "theme": "light",
+    "colors": {
+      "background": "#FFFFFF",
+      "surface": "#F5F5F7",
+      "text": "#1D1D1F",
+      "secondaryText": "#86868B",
+      "primary": "#0071E3",
+      "border": "#D2D2D7"
+    },
+    "typography": "system",
+    "radius": {
+      "card": 18,
+      "button": 24,
+      "image": 16
+    },
+    "spacing": "generous",
+    "motion": "subtle"
+  },
+  "navigation": {
+    "type": "bottom-tab",
+    "items": ["Home", "Shop", "Search", "Bag", "Account"]
+  },
+  "screens": [
+    "Home",
+    "Shop",
+    "Search",
+    "ProductDetail",
+    "Wishlist",
+    "Cart",
+    "Checkout",
+    "Account",
+    "OrderHistory",
+    "OrderDetail"
+  ],
+  "catalog": {
+    "source": "supabase-postgresql",
+    "ownership": "first-party",
+    "entities": [
+      "categories",
+      "collections",
+      "products",
+      "product_variants",
+      "product_images"
+    ],
+    "features": {
+      "search": true,
+      "filter": true,
+      "sort": true,
+      "variants": true,
+      "inventory": true,
+      "wishlist": true
+    }
+  },
+  "commerce": {
+    "cart": true,
+    "guestCheckout": false,
+    "customerCheckout": true,
+    "orderTracking": true,
+    "payment": true
+  },
+  "authentication": {
+    "provider": "custom",
+    "enabled": true,
+    "supabaseAuth": false,
+    "registration": true,
+    "login": true,
+    "logout": true,
+    "passwordRecovery": true,
+    "session": {
+      "accessToken": true,
+      "refreshToken": true,
+      "secureStorage": true
+    },
+    "password": {
+      "storage": "server-side-password-hash",
+      "plaintextStorage": false
+    },
+    "implementation": {
+      "runtime": "supabase-edge-functions",
+      "credentialAccessFromClient": false,
+      "tokenValidation": "server-side"
+    }
+  },
+  "backend": {
+    "provider": "supabase",
+    "database": "postgresql",
+    "auth": false,
+    "storage": true,
+    "realtime": true,
+    "apiBaseUrl": "${SUPABASE_URL}",
+    "publishableKey": "${SUPABASE_PUBLISHABLE_KEY}",
+    "privilegedOperations": "edge-functions",
+    "serviceRoleKeyInClient": false
+  },
+  "database": {
+    "tables": [
+      "categories",
+      "collections",
+      "products",
+      "product_variants",
+      "product_images",
+      "customers",
+      "customer_credentials",
+      "customer_sessions",
+      "password_reset_tokens",
+      "wishlists",
+      "carts",
+      "cart_items",
+      "orders",
+      "order_items"
+    ],
+    "security": {
+      "rowLevelSecurity": true,
+      "credentialTablesClientAccess": false,
+      "sessionTablesClientAccess": false,
+      "privateOperationsThroughEdgeFunctions": true
+    }
+  },
+  "storage": {
+    "provider": "supabase-storage",
+    "productImages": true
+  }
+}
