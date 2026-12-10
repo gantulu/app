@@ -129,7 +129,8 @@
     "guestCheckout": false,
     "customerCheckout": true,
     "orderTracking": true,
-    "payment": true
+    "payment": true,
+    "guestCart": true
   },
   "authentication": {
     "provider": "custom",
@@ -922,5 +923,286 @@
       "en-MY"
     ],
     "contentLanguage": "English"
+  },
+  "appFlow": {
+    "entry": "AppLaunch",
+    "steps": [
+      {
+        "id": "app-launch",
+        "screen": "Splash",
+        "action": "Start application"
+      },
+      {
+        "id": "initialize-app",
+        "action": "Initialize application configuration and services"
+      },
+      {
+        "id": "restore-session",
+        "action": "Restore and validate customer session",
+        "onValid": "AccountDashboard",
+        "onInvalid": "Home"
+      },
+      {
+        "id": "browse-catalog",
+        "screens": [
+          "Home",
+          "Shop",
+          "Search",
+          "ProductDetail"
+        ],
+        "access": "guest-and-authenticated"
+      },
+      {
+        "id": "add-to-bag",
+        "action": "Add selected product and variant to Bag",
+        "access": "guest-and-authenticated",
+        "guestPersistence": "local-storage",
+        "authenticatedPersistence": "supabase-carts"
+      },
+      {
+        "id": "open-bag",
+        "screen": "Bag",
+        "access": "guest-and-authenticated"
+      },
+      {
+        "id": "checkout-gate",
+        "action": "Select Checkout",
+        "condition": "valid-customer-session-required",
+        "onAuthenticated": "Checkout",
+        "onGuest": "Login"
+      },
+      {
+        "id": "resume-checkout",
+        "action": "After successful login or registration, merge guest Bag and resume intended Checkout action",
+        "destination": "Checkout"
+      },
+      {
+        "id": "wishlist-gate",
+        "screen": "Wishlist",
+        "access": "authenticated-only",
+        "onGuest": "Login"
+      },
+      {
+        "id": "account-gate",
+        "screen": "Account",
+        "access": "authenticated-only",
+        "onGuest": "Login"
+      }
+    ],
+    "navigation": {
+      "type": "bottom-tab",
+      "items": [
+        "Home",
+        "Shop",
+        "Search",
+        "Bag",
+        "Account"
+      ]
+    },
+    "accessRules": {
+      "guest": [
+        "Home",
+        "Shop",
+        "Search",
+        "ProductDetail",
+        "Bag",
+        "AddToBag"
+      ],
+      "authenticated": [
+        "Wishlist",
+        "Checkout",
+        "AccountDashboard",
+        "OrderHistory",
+        "OrderDetail"
+      ]
+    },
+    "guestBag": {
+      "persistence": "local-storage",
+      "mergeOnAuthentication": true,
+      "mergeStrategy": "merge-by-product-and-variant",
+      "validateCurrentPriceAndAvailabilityBeforeCheckout": true
+    },
+    "returnToIntendedDestinationAfterAuthentication": true
+  },
+  "authFlow": {
+    "provider": "custom",
+    "supabaseAuth": false,
+    "entry": "AccountOrProtectedAction",
+    "screens": [
+      "Login",
+      "Register",
+      "ForgotPassword",
+      "ResetPassword",
+      "AccountDashboard"
+    ],
+    "steps": [
+      {
+        "id": "auth-entry",
+        "condition": "customer-session-valid",
+        "onValid": "AccountDashboard",
+        "onInvalid": "Authentication"
+      },
+      {
+        "id": "register",
+        "action": "Collect customer details and password; create customer and server-side password hash through Supabase Edge Function"
+      },
+      {
+        "id": "login",
+        "action": "Verify credentials through Supabase Edge Function",
+        "onSuccess": "CreateSession",
+        "onFailure": "ShowAuthenticationError"
+      },
+      {
+        "id": "create-session",
+        "action": "Issue access and refresh tokens; store token hashes server-side; securely persist client session"
+      },
+      {
+        "id": "forgot-password",
+        "action": "Request password reset without revealing whether an email exists"
+      },
+      {
+        "id": "verify-reset-token",
+        "action": "Validate reset token, expiry and unused status server-side"
+      },
+      {
+        "id": "reset-password",
+        "action": "Update password hash and invalidate used reset token; revoke existing sessions according to security policy"
+      },
+      {
+        "id": "logout",
+        "action": "Revoke current session server-side and clear client session",
+        "destination": "Home"
+      },
+      {
+        "id": "refresh-session",
+        "action": "Validate refresh token and rotate tokens server-side"
+      }
+    ],
+    "protectedActions": {
+      "checkout": true,
+      "wishlist": true,
+      "accountDashboard": true,
+      "orderHistory": true,
+      "orderDetail": true
+    },
+    "postAuthentication": {
+      "preserveIntendedDestination": true,
+      "mergeGuestBag": true
+    },
+    "security": {
+      "passwordHashing": "server-side",
+      "plaintextPasswordStorage": false,
+      "tokenHashing": "server-side",
+      "credentialAndSessionTablesClientAccess": false,
+      "sensitiveOperations": "supabase-edge-functions"
+    }
+  },
+  "orderFlow": {
+    "entry": "BagCheckout",
+    "steps": [
+      {
+        "id": "review-bag",
+        "screen": "Bag",
+        "access": "guest-and-authenticated"
+      },
+      {
+        "id": "checkout-authentication-gate",
+        "condition": "valid-customer-session-required",
+        "onGuest": "LoginOrRegister",
+        "onAuthenticated": "Checkout"
+      },
+      {
+        "id": "restore-bag",
+        "action": "Merge guest Bag into customer Bag after authentication and validate items"
+      },
+      {
+        "id": "shipping-address",
+        "screen": "CheckoutShippingAddress",
+        "action": "Select or enter shipping address"
+      },
+      {
+        "id": "order-summary",
+        "screen": "CheckoutOrderSummary",
+        "action": "Calculate subtotal, discounts, shipping fee, taxes and grand total"
+      },
+      {
+        "id": "validate-order",
+        "action": "Revalidate product price, variant and inventory server-side",
+        "onUnavailable": "ReturnToBag",
+        "onValid": "PaymentMethod"
+      },
+      {
+        "id": "payment-method",
+        "screen": "CheckoutPayment",
+        "action": "Select supported payment method"
+      },
+      {
+        "id": "create-order",
+        "action": "Create order with immutable item and address snapshots; set order and payment status to pending"
+      },
+      {
+        "id": "process-payment",
+        "action": "Initiate and verify payment through trusted server-side payment integration",
+        "onSuccess": "PaymentSucceeded",
+        "onFailure": "PaymentFailed"
+      },
+      {
+        "id": "payment-succeeded",
+        "action": "Set payment_status to paid; set order status to processing; clear purchased Bag items",
+        "destination": "OrderConfirmation"
+      },
+      {
+        "id": "payment-failed",
+        "action": "Set payment_status to failed; retain order/payment reference for reconciliation and allow retry or another payment method",
+        "destination": "OrderPaymentRetry"
+      },
+      {
+        "id": "fulfillment",
+        "transitions": [
+          "processing",
+          "shipped",
+          "delivered"
+        ],
+        "trackable": true
+      },
+      {
+        "id": "cancel-or-refund",
+        "transitions": [
+          "cancelled",
+          "refunded"
+        ],
+        "subjectToStorePolicy": true
+      }
+    ],
+    "requirements": {
+      "customerAuthenticationRequired": true,
+      "guestCheckout": false,
+      "serverSidePriceAndInventoryValidation": true,
+      "orderItemsSnapshot": true,
+      "shippingAddressSnapshot": true,
+      "billingAddressSnapshot": true,
+      "paymentVerificationServerSide": true
+    },
+    "orderStatuses": [
+      "pending",
+      "processing",
+      "shipped",
+      "delivered",
+      "cancelled",
+      "refunded"
+    ],
+    "paymentStatuses": [
+      "pending",
+      "paid",
+      "failed",
+      "refunded"
+    ],
+    "fulfillmentStatuses": [
+      "unfulfilled",
+      "processing",
+      "shipped",
+      "delivered",
+      "cancelled"
+    ]
   }
 }
