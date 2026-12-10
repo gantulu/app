@@ -99,16 +99,24 @@
       "tokenValidation": "server-side"
     }
   },
+  "frontend": {
+    "supabase": {
+      "provider": "supabase",
+      "supabaseUrl": "https://axednjikcambzbkxyqpp.supabase.co",
+      "supabasePublishableKey": "sb_publishable_Vysddy5_b0uZ3iKgnkDTIw_X5O1pBEd"
+    }
+  },
   "backend": {
     "provider": "supabase",
     "database": "postgresql",
     "auth": false,
     "storage": true,
     "realtime": true,
-    "apiBaseUrl": "${SUPABASE_URL}",
-    "publishableKey": "${SUPABASE_PUBLISHABLE_KEY}",
+    "supabaseUrl": "https://axednjikcambzbkxyqpp.supabase.co",
+    "supabasePublishableKey": "sb_publishable_Vysddy5_b0uZ3iKgnkDTIw_X5O1pBEd",
     "privilegedOperations": "edge-functions",
-    "serviceRoleKeyInClient": false
+    "serviceRoleKeyInClient": false,
+    "secretKeyStorage": "supabase-edge-function-secrets"
   },
   "database": {
     "tables": [
