@@ -887,5 +887,13 @@
   "storage": {
     "provider": "supabase-storage",
     "productImages": true
+  },
+  "localization": {
+    "interfaceLanguage": "English",
+    "defaultLocale": "en-MY",
+    "supportedLocales": [
+      "en-MY"
+    ],
+    "contentLanguage": "English"
   }
 }
